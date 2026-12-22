@@ -38,6 +38,12 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { appState.appBecameActive() }
         }
+        #if DEBUG
+        .task {
+            // `-AlporaPaywall YES`: opens the Pro screen for the CI screenshots.
+            if UserDefaults.standard.bool(forKey: "AlporaPaywall") { appState.showPaywall = true }
+        }
+        #endif
         .task(id: appState.userId) {
             // The session was just loaded or changed: check the live shares with the server.
             if appState.userId != nil { await EmergencyLocationManager.shared.resumeActiveSessions() }

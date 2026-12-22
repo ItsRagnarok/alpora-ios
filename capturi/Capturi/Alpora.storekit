@@ -1,0 +1,78 @@
+{
+  "appPolicies": {
+    "eula": "",
+    "policies": [
+      {
+        "locale": "en_US",
+        "policyText": "",
+        "policyURL": ""
+      }
+    ]
+  },
+  "identifier": "A1F0C2D3",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "ro",
+    "_storefront": "ROU",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "22742115",
+      "localizations": [],
+      "name": "Alpora Pro",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "9.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6850859295",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Locație live, urgență și risc de avalanșă",
+              "displayName": "Alpora Pro lunar",
+              "locale": "ro"
+            }
+          ],
+          "productID": "ro.alpora.pro.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Alpora Pro lunar",
+          "subscriptionGroupID": "22742115",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "99.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "6850868416",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Locație live, urgență și risc de avalanșă",
+              "displayName": "Alpora Pro anual",
+              "locale": "ro"
+            }
+          ],
+          "productID": "ro.alpora.pro.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Alpora Pro anual",
+          "subscriptionGroupID": "22742115",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}
