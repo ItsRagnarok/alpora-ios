@@ -1,0 +1,136 @@
+import SwiftUI
+import Observation
+
+/// Data for the Comunitate tab, kept while switching segments.
+@MainActor
+@Observable
+final class CommunityStore {
+    var expeditions: CommunityLoad<[ExpeditionItem]> = .idle
+    var guides: CommunityLoad<[GuideService]> = .idle
+    var stays: CommunityLoad<[StayPartner]> = .idle
+    /// User the expeditions were loaded for (joined flags depend on it).
+    private var expeditionsUserId: UUID?
+
+    func loadExpeditions(userId: UUID?, force: Bool = false) async {
+        guard let userId else {
+            expeditions = .idle
+            expeditionsUserId = nil
+            return
+        }
+        if !force, expeditionsUserId == userId, expeditions.value != nil { return }
+        if expeditions.value == nil || expeditionsUserId != userId { expeditions = .loading }
+        do {
+            let items = try await CommunityService.fetchUpcomingExpeditions(userId: userId)
+            expeditions = .loaded(items)
+            expeditionsUserId = userId
+        } catch {
+            if expeditions.value == nil || expeditionsUserId != userId {
+                expeditions = .failed(CommunityErrorText.message(error, fallback: "Nu am putut încărca expedițiile."))
+            }
+        }
+    }
+
+    /// Replaces one expedition after join / leave (detail screen).
+    func update(_ item: ExpeditionItem) {
+        guard var list = expeditions.value, let index = list.firstIndex(where: { $0.id == item.id }) else { return }
+        list[index] = item
+        expeditions = .loaded(list)
+    }
+
+    func loadGuides(force: Bool = false) async {
+        if !force, guides.value != nil { return }
+        if guides.value == nil { guides = .loading }
+        do {
+            let items = try await CommunityService.fetchGuideServices()
+            guides = .loaded(items)
+        } catch {
+            if guides.value == nil {
+                guides = .failed(CommunityErrorText.message(error, fallback: "Nu am putut încărca turele cu ghid."))
+            }
+        }
+    }
+
+    func loadStays(force: Bool = false) async {
+        if !force, stays.value != nil { return }
+        if stays.value == nil { stays = .loading }
+        do {
+            let items = try await CommunityService.fetchStays()
+            stays = .loaded(items)
+        } catch {
+            if stays.value == nil {
+                stays = .failed(CommunityErrorText.message(error, fallback: "Nu am putut încărca cazările."))
+            }
+        }
+    }
+}
+
+enum CommunitySegment: String, CaseIterable, Identifiable {
+    case expeditions, guides, stays
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .expeditions: return "Expediții"
+        case .guides: return "Ghizi"
+        case .stays: return "Cazări"
+        }
+    }
+}
+
+/// "Comunitate" tab: Expediții / Ghizi / Cazări.
+struct CommunityHomeView: View {
+    @Environment(AppState.self) private var appState
+    @State private var store = CommunityStore()
+    @State private var segment: CommunitySegment = .expeditions
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    Picker("Secțiune", selection: $segment) {
+                        ForEach(CommunitySegment.allCases) { s in
+                            Text(s.title).tag(s)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    switch segment {
+                    case .expeditions:
+                        ExpeditionListView(store: store)
+                    case .guides:
+                        GuideListView(store: store)
+                    case .stays:
+                        StayListView(store: store)
+                    }
+                }
+                .padding(16)
+            }
+            .background(Brand.background)
+            .navigationTitle("Comunitate")
+            .refreshable { await reload(force: true) }
+            .task(id: segment) { await reload(force: false) }
+            .onChange(of: appState.userId) { _, _ in
+                Task { await store.loadExpeditions(userId: appState.userId, force: true) }
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        LiveShareView()
+                    } label: {
+                        Label("Locație live", systemImage: "person.2.wave.2")
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    SOSButton()
+                }
+            }
+        }
+    }
+
+    private func reload(force: Bool) async {
+        switch segment {
+        case .expeditions: await store.loadExpeditions(userId: appState.userId, force: force)
+        case .guides: await store.loadGuides(force: force)
+        case .stays: await store.loadStays(force: force)
+        }
+    }
+}

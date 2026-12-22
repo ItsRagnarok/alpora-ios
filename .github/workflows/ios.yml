@@ -1,0 +1,181 @@
+name: Alpora iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'ios-native/**'
+      - '.github/workflows/ios.yml'
+
+concurrency:
+  group: ios-native-${{ github.ref }}
+  cancel-in-progress: true
+
+# Codul se compilează o singură dată: verificarea pe ramurile claude/**, arhiva
+# pentru TestFlight pe main.
+jobs:
+  build:
+    if: github.ref != 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios-native
+        run: xcodegen generate
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ios-native/build/SourcePackages
+          key: spm-${{ hashFiles('ios-native/project.yml') }}
+
+      - name: Build for iOS Simulator (no signing)
+        working-directory: ios-native
+        run: |
+          set -o pipefail
+          xcodebuild -project Alpora.xcodeproj -scheme Alpora -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            -clonedSourcePackagesDirPath build/SourcePackages \
+            MAPBOX_TOKEN="$MAPBOX_TOKEN" CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build.log
+
+      - name: Count compiled Swift files
+        working-directory: ios-native
+        run: grep -c "SwiftCompile normal" build.log || true
+
+      - name: Screenshots in the iOS Simulator
+        working-directory: ios-native
+        run: |
+          set -x
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone 1') and 'Pro Max' in x['name']))")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          APP=$(find build/Build/Products -name "Alpora.app" -path "*iphonesimulator*" | head -1)
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+          mkdir -p shots
+          for TAB in routes map conditions community profile; do
+            xcrun simctl terminate "$UDID" ro.alpora.app || true
+            xcrun simctl launch "$UDID" ro.alpora.app -AlporaTab $TAB
+            sleep 14
+            xcrun simctl io "$UDID" screenshot shots/$TAB.png
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-native-screenshots
+          path: ios-native/shots
+          retention-days: 7
+
+      - name: Show compile errors
+        if: failure()
+        working-directory: ios-native
+        run: grep -E "error:" build.log | sort -u | head -150 || true
+
+  # Urcă în TestFlight. Pornește manual (Actions → Alpora iOS → Run workflow) sau la push pe main.
+  # Are nevoie de secretele: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (conținutul fișierului .p8), MAPBOX_TOKEN.
+  testflight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 50
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
+    steps:
+      - name: Check secrets
+        id: secrets
+        run: |
+          if [ -z "$APPLE_TEAM_ID" ] || [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY_P8" ] || [ -z "$MAPBOX_TOKEN" ]; then
+            echo "Lipsesc secrete (Apple sau MAPBOX_TOKEN): sar peste TestFlight."; echo "ok=false" >> "$GITHUB_OUTPUT"
+          else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.ok == 'true'
+
+      - name: Prepare
+        if: steps.secrets.outputs.ok == 'true'
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XC"
+          brew install xcodegen
+          mkdir -p ~/.appstoreconnect/private_keys
+          echo "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          cd ios-native && xcodegen generate
+
+      # Numărul versiunii pornește de la 100, ca să fie mai mare decât cele deja urcate în TestFlight.
+      # Arhiva se face fără semnătură: semnarea automată ar cere un profil de development, deci un
+      # iPhone înregistrat în cont. Semnătura ad-hoc păstrează doar drepturile (push, Sign in with Apple),
+      # iar la export Xcode semnează cu certificatul de distribuție din contul Apple.
+      - name: Archive
+        if: steps.secrets.outputs.ok == 'true'
+        working-directory: ios-native
+        run: |
+          set -o pipefail
+          xcodebuild -project Alpora.xcodeproj -scheme Alpora -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Alpora.xcarchive \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" MAPBOX_TOKEN="$MAPBOX_TOKEN" CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION=$((100 + GITHUB_RUN_NUMBER)) \
+            archive 2>&1 | tee archive.log | grep -E "error:|ARCHIVE" || true
+          grep -q "ARCHIVE SUCCEEDED" archive.log
+          APP=build/Alpora.xcarchive/Products/Applications/Alpora.app
+          ls "$APP/Frameworks" 2>/dev/null || true
+          codesign --force --sign - --entitlements "$(find . -name 'Alpora.entitlements' -not -path './build/*' | head -1)" "$APP"
+
+      - name: Sign for App Store
+        if: steps.secrets.outputs.ok == 'true'
+        working-directory: ios-native
+        run: |
+          cat > ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/Alpora.xcarchive \
+            -exportOptionsPlist ExportOptions.plist -exportPath build/export \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8 \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Check entitlements in the signed app
+        if: steps.secrets.outputs.ok == 'true'
+        working-directory: ios-native
+        run: |
+          mkdir -p build/check && unzip -q build/export/*.ipa -d build/check
+          codesign -d --entitlements - --xml build/check/Payload/Alpora.app > build/ent.plist
+          plutil -p build/ent.plist
+          grep -q "com.apple.developer.applesignin" build/ent.plist
+          grep -q "aps-environment" build/ent.plist
+          plutil -extract MapboxToken raw build/check/Payload/Alpora.app/Info.plist | grep -q "^pk\."
+
+      - name: Upload to TestFlight
+        if: steps.secrets.outputs.ok == 'true'
+        working-directory: ios-native
+        run: |
+          set -o pipefail
+          xcrun altool --upload-app -t ios -f build/export/*.ipa \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee upload.log
+          ! grep -qiE "ERROR:|UPLOAD FAILED" upload.log

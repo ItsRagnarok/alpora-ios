@@ -1,0 +1,5 @@
+build/
+Alpora.xcodeproj/
+*.xcworkspace/
+build.log
+DerivedData/
