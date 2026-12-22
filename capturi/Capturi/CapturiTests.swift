@@ -24,9 +24,16 @@ final class CapturiTests: XCTestCase {
         XCTAssertTrue(loaded, "Prețurile nu s-au încărcat")
         XCTAssertTrue(monthly.exists)
 
-        app.swipeUp()
-        sleep(2)
+        // Ambele carduri trebuie să fie deasupra barei cu butonul de cumpărare.
+        let bar = app.buttons["Autentifică-te ca să continui"]
+        for _ in 0..<6 where monthly.frame.maxY > bar.frame.minY - 40 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
+            sleep(3)
+        }
+        XCTAssertLessThan(monthly.frame.maxY, bar.frame.minY, "Prețul lunar e acoperit de bară")
         yearly.tap()
+        sleep(1)
         save("abonament-anual")
         monthly.tap()
         sleep(1)
