@@ -14,10 +14,11 @@ concurrency:
 
 # Codul se compilează o singură dată: verificarea pe ramurile claude/**, arhiva
 # pentru TestFlight pe main.
+# Mac-urile Intel sunt gratuite tot aici și au coada mai scurtă decât cele arm64.
 jobs:
   build:
     if: github.ref != 'refs/heads/main'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 40
     env:
       MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
@@ -91,7 +92,7 @@ jobs:
   # Are nevoie de secretele: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (conținutul fișierului .p8), MAPBOX_TOKEN.
   testflight:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 50
     env:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
