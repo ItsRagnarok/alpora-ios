@@ -87,7 +87,12 @@ final class ProStore {
         productsLoadFailed = false
         defer { isLoadingProducts = false }
         do {
-            let loaded = try await Product.products(for: Self.productIDs)
+            var loaded = try await Product.products(for: Self.productIDs)
+            // App Store poate răspunde gol la prima deschidere: mai încercăm de două ori.
+            for seconds in [1, 3] where loaded.isEmpty {
+                try await Task.sleep(for: .seconds(seconds))
+                loaded = try await Product.products(for: Self.productIDs)
+            }
             products = loaded.sorted { a, b in
                 (Self.productIDs.firstIndex(of: a.id) ?? 99) < (Self.productIDs.firstIndex(of: b.id) ?? 99)
             }

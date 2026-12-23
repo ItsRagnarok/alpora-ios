@@ -67,7 +67,9 @@ struct PaywallView: View {
             }
             .onChange(of: scenePhase) { _, phase in
                 // Pro poate fi activat între timp de pe alt dispozitiv.
-                if phase == .active { Task { await appState.refreshProfile() } }
+                guard phase == .active else { return }
+                Task { await appState.refreshProfile() }
+                Task { await store.loadProducts() }
             }
         }
         // Rezultatul plății apare aici, deci ecranul nu se închide din greșeală înainte.
@@ -88,7 +90,7 @@ struct PaywallView: View {
                 .foregroundStyle(.white)
             Text("Vezi mai mult munte,\ncară mai puțină grijă.")
                 .font(.title2.weight(.bold))
-            Text("Alertă automată la contactele tale dacă nu te mai actualizezi pe traseu, plus Sherpa AI nelimitat, locația prietenilor în timp real și riscul de avalanșă pe fiecare masiv.")
+            Text("Când pornești locația de urgență, contactele tale sunt anunțate dacă nu se mai actualizează. În plus: Sherpa AI nelimitat, locația ta live pentru prieteni și riscul de avalanșă pe fiecare masiv.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
@@ -159,7 +161,7 @@ struct PaywallView: View {
                         .foregroundStyle(.secondary)
                     Text(store.productsLoadFailed
                          ? "Nu am putut contacta App Store. Verifică conexiunea la internet."
-                         : "Abonamentele Alpora Pro nu sunt încă disponibile în App Store. Revino puțin mai târziu.")
+                         : "Prețurile nu s-au putut încărca din App Store. Încearcă din nou.")
                         .font(.subheadline)
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
@@ -397,7 +399,7 @@ struct ProBenefit {
         ProBenefit(icon: "sparkles", title: "Sherpa AI nelimitat",
                    detail: "Fără plafon zilnic de întrebări către ghidul Alpora"),
         ProBenefit(icon: "location.circle.fill", title: "Locație live cu prietenii",
-                   detail: "Vezi pe hartă, în timp real, unde e echipa ta în traseu"),
+                   detail: "Prietenii aleși de tine îți văd poziția pe hartă, în timp real"),
         ProBenefit(icon: "snowflake", title: "Risc de avalanșă pe masiv",
                    detail: "Estimarea riscului, recomandare pe masiv și prognoza de mâine pe creastă"),
         ProBenefit(icon: "crown.fill", title: "Insignă Pro",
@@ -407,8 +409,8 @@ struct ProBenefit {
 
 /// Linkurile legale cerute de App Store pentru abonamente.
 enum ProLegal {
-    static let terms = URL(string: "https://alpora.ro/info/termeni")!
-    static let privacy = URL(string: "https://alpora.ro/info/confidentialitate")!
+    static let terms = URL(string: "https://alpora.ro/info/termeni?app=ios")!
+    static let privacy = URL(string: "https://alpora.ro/info/confidentialitate?app=ios")!
     static let appleEULA = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
 }
 

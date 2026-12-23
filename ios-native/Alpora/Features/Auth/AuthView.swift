@@ -129,13 +129,12 @@ struct AuthView: View {
             .buttonStyle(.plain)
             .disabled(isBusy)
 
-            if mode == .signup {
-                Text("Continuând, ești de acord cu [Termenii](https://alpora.ro/info/termeni) și [Politica de Confidențialitate](https://alpora.ro/info/confidentialitate).")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .tint(Brand.primary)
-                    .multilineTextAlignment(.center)
-            }
+            // Apple și Google pot crea contul și din „Autentificare”, deci textul apare mereu.
+            Text("Continuând, ești de acord cu [Termenii](https://alpora.ro/info/termeni?app=ios) și [Politica de Confidențialitate](https://alpora.ro/info/confidentialitate?app=ios).")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .tint(Brand.primary)
+                .multilineTextAlignment(.center)
         }
     }
 
@@ -228,7 +227,7 @@ struct AuthView: View {
                     .accessibilityLabel("Accept Termenii și Politica de Confidențialitate")
                     .accessibilityValue(acceptedTerms ? "bifat" : "nebifat")
 
-                    Text("Sunt de acord cu [Termenii și Condițiile](https://alpora.ro/info/termeni) și [Politica de Confidențialitate](https://alpora.ro/info/confidentialitate).")
+                    Text("Sunt de acord cu [Termenii și Condițiile](https://alpora.ro/info/termeni?app=ios) și [Politica de Confidențialitate](https://alpora.ro/info/confidentialitate?app=ios).")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .tint(Brand.primary)

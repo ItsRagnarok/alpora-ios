@@ -86,7 +86,7 @@ struct EmergencyHomeView: View {
             Button("Deschide Setările") {
                 if let url = EmergencySystemLinks.settings { openURL(url) }
             }
-            Button("Pornește oricum", role: .destructive) { Task { await model.start() } }
+            Button("Pornește oricum", role: .destructive) { Task { await start() } }
             Button("Anulează", role: .cancel) {}
         } message: {
             Text("Contactele vor fi anunțate, dar nu îți vor vedea poziția.")
@@ -253,6 +253,9 @@ struct EmergencyHomeView: View {
                 Spacer()
                 EmergencyProBadge()
             }
+            Text("Alpora nu anunță 112 sau Salvamont și nu este un serviciu de salvare. În pericol, sună întâi la 112.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             if let error = model.errorText {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
@@ -281,7 +284,7 @@ struct EmergencyHomeView: View {
             } else if appState.isProUnknown {
                 EmergencyRetryRow(text: "Nu am putut verifica abonamentul. Verifică semnalul și încearcă din nou.") { await load() }
             } else if !appState.isPro {
-                Text("Contactele tale de încredere primesc automat, prin SMS și email, un link către poziția ta live. Dacă nu se mai actualizează 20 de minute, sunt anunțați din nou.")
+                Text("Contactele tale de încredere primesc un link către poziția ta live: automat pe email și prin SMS trimis de pe telefonul tău. Dacă nu se mai actualizează 20 de minute, primesc un nou email.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Button {
@@ -314,7 +317,7 @@ struct EmergencyHomeView: View {
 
     private var startContent: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("La pornire trimitem automat un link către locația ta live fiecărui contact, prin SMS și email. Dacă locația nu se mai actualizează 20 de minute, îi anunțăm din nou.")
+            Text("La pornire trimitem un email cu linkul către locația ta live și îți deschidem SMS-ul gata scris pentru contacte: apasă „Trimite”. Dacă locația nu se mai actualizează 20 de minute, contactele primesc un nou email.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             TextField("Unde ești? (ex: Vârful Omu, opțional)", text: $model.label)
@@ -387,7 +390,7 @@ struct EmergencyHomeView: View {
                 trackMap
                 linkBox(active)
                 if model.justStarted {
-                    Label("Contactele au fost anunțate automat prin SMS și email. Poți retrimite linkul oricând.", systemImage: "checkmark.circle.fill")
+                    Label("Am trimis email contactelor care au adresa completată. Pe celelalte anunță-le prin SMS, cu butonul de mai sus.", systemImage: "checkmark.circle.fill")
                         .font(.caption)
                         .foregroundStyle(Brand.success)
                 }
@@ -539,7 +542,7 @@ struct EmergencyHomeView: View {
             } label: {
                 EmergencyNavRow(systemImage: "person.crop.circle.badge.exclamationmark",
                                 title: "Contacte de urgență",
-                                subtitle: model.contactsLoaded ? "\(model.contacts.count) din \(EmergencyContact.maxCount) contacte" : "Persoanele anunțate în caz de urgență",
+                                subtitle: model.contactsLoaded ? "\(model.contacts.count) din \(EmergencyContact.maxCount) contacte" : "Primesc linkul când pornești locația de urgență",
                                 showsPro: true)
             }
         }
@@ -583,10 +586,19 @@ struct EmergencyHomeView: View {
     /// so the user is told first; alerting them can still help, so it is not blocked.
     private func startSharing() async {
         if await locator.requestAuthorizationAndWait() {
-            await model.start()
+            await start()
         } else {
             showDeniedWarning = true
         }
+    }
+
+    /// The server alerts the contacts by email; the SMS leaves from this phone, so it is
+    /// opened right away, already written, and the user only taps send.
+    private func start() async {
+        await model.start()
+        guard model.justStarted, let active = model.active,
+              !model.contactPhones.isEmpty, EmergencyMessageComposer.canSendText else { return }
+        sendSMS(active)
     }
 
     private func sendSMS(_ active: EmergencyActiveShare) {

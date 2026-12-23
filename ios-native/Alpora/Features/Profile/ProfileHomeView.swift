@@ -49,7 +49,7 @@ private struct ProfileSignedOutView: View {
     private let benefits: [ProfileBenefitItem] = [
         ProfileBenefitItem(icon: "bookmark.fill", title: "Trasee salvate", text: "Păstrează traseele preferate și ia-le cu tine offline."),
         ProfileBenefitItem(icon: "person.2.fill", title: "Prieteni de tură", text: "Adaugă prieteni și vezi-le locația live pe munte."),
-        ProfileBenefitItem(icon: "cross.case.fill", title: "Siguranță", text: "Contacte de urgență și SOS cu locația ta, dintr-o atingere."),
+        ProfileBenefitItem(icon: "cross.case.fill", title: "Siguranță", text: "Suni rapid la 112 sau Salvamont și îți vezi coordonatele exacte."),
         ProfileBenefitItem(icon: "cloud.snow.fill", title: "Condiții montane", text: "Vremea pe creastă și, cu Alpora Pro, riscul de avalanșă pe masiv."),
     ]
 
@@ -523,7 +523,7 @@ private struct ProfileSignedInView: View {
                         .frame(width: 32)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Contacte de urgență").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                        Text("Cine primește alerta și locația ta când apeși SOS.")
+                        Text("Cine primește linkul când pornești locația live de urgență.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

@@ -86,7 +86,7 @@ struct ConditionsMassifDetailView: View {
         return VStack(alignment: .leading, spacing: 6) {
             Text(ConditionsRisk.label(level))
                 .font(.headline.weight(.heavy))
-            Text("Nivel \(level) din \(maxLevel) · valabil următoarele 24–48h")
+            Text("Nivel \(level) din \(maxLevel) · estimare Alpora, nu buletin oficial")
                 .font(.caption)
                 .opacity(0.9)
             HStack(spacing: 4) {
@@ -223,7 +223,6 @@ struct ConditionsMassifDetailView: View {
     }
 
     private func unlock() {
-        guard appState.requireSignIn() else { return }
         appState.showPaywall = true
     }
 }

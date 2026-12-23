@@ -122,7 +122,7 @@ struct ConditionsBlurredRiskPreview: View {
         ZStack {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Risc moderat").font(.headline.weight(.bold))
-                Text("Nivel 2 din 4 · valabil următoarele 24–48h").font(.caption)
+                Text("Nivel 2 din 4 · estimare Alpora, nu buletin oficial").font(.caption)
                 HStack(spacing: 4) {
                     ForEach(1...4, id: \.self) { n in
                         Capsule().frame(height: 7).opacity(n <= 2 ? 1 : 0.3)
@@ -160,7 +160,7 @@ struct ConditionsProPromoCard: View {
             Label("ALPORA PRO", systemImage: "crown.fill")
                 .font(.caption.weight(.heavy))
                 .opacity(0.9)
-            Text("Știi înainte să pleci dacă e de urcat")
+            Text("Vezi riscul estimat înainte să pleci")
                 .font(.title3.weight(.bold))
             VStack(alignment: .leading, spacing: 3) {
                 Text("· estimarea riscului de avalanșă pe fiecare masiv")
@@ -171,7 +171,7 @@ struct ConditionsProPromoCard: View {
             .font(.footnote)
             .opacity(0.95)
             Button(action: action) {
-                Text(isSignedIn ? "Activează Alpora Pro" : "Creează cont gratuit")
+                Text(isSignedIn ? "Activează Alpora Pro" : "Vezi Alpora Pro")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)

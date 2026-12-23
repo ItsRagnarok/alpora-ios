@@ -16,7 +16,7 @@ enum Config {
         URL(string: "https://api.mapbox.com/styles/v1/mapbox/outdoors-v12/tiles/\(z)/\(x)/\(y)?access_token=\(mapboxToken)")!
     }
 
-    static let salvamontPhone = "0725826668"
+    static let salvamontPhone = "+40725826668"
     static let salvamontPhoneDisplay = "0725 826 668"
     static let emergencyPhone = "112"
 

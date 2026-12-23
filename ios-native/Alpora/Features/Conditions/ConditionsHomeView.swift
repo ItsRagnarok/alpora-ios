@@ -147,7 +147,6 @@ struct ConditionsHomeView: View {
     // MARK: - Acțiuni
 
     private func unlock() {
-        guard appState.requireSignIn() else { return }
         appState.showPaywall = true
     }
 

@@ -238,6 +238,8 @@ struct BookingSheet: View {
             LabeledContent("Preț pe noapte", value: CommunityFormat.lei(cents: stay.pricePerNightCents))
             LabeledContent("Durată", value: BookingFormat.nights(nights))
             totalRow(cents: stay.pricePerNightCents * nights)
+        } footer: {
+            Text(Self.requestNote)
         }
         Section {
             TextField("Mesaj pentru gazdă (opțional)", text: $note, axis: .vertical)
@@ -262,13 +264,15 @@ struct BookingSheet: View {
         Section {
             totalRow(cents: service.priceCents)
         } footer: {
-            Text("Prețul este pentru toată tura, nu de persoană.")
+            Text("Prețul este pentru toată tura, nu de persoană. " + Self.requestNote)
         }
         Section {
             TextField("Mesaj pentru ghid (opțional)", text: $note, axis: .vertical)
                 .lineLimit(2...5)
         }
     }
+
+    private static let requestNote = "Trimiți doar o cerere și nu plătești nimic acum. Echipa Alpora te contactează pentru confirmare."
 
     private func totalRow(cents: Int) -> some View {
         LabeledContent("Total") {
@@ -299,7 +303,7 @@ struct BookingSheet: View {
                 CommunityMessageView(
                     systemImage: "checkmark.circle.fill",
                     title: "Cerere trimisă",
-                    message: "Cererea pentru „\(item.name)” este în Profil › Rezervările mele."
+                    message: "Echipa Alpora te contactează pentru confirmare. Cererea pentru „\(item.name)” este în Profil › Rezervările mele."
                 )
                 .alporaCard()
                 NavigationLink("Vezi rezervările mele") {

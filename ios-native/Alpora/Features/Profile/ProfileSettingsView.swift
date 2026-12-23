@@ -92,7 +92,7 @@ struct ProfileSettingsView: View {
             }
             Button("Anulează", role: .cancel) {}
         } message: {
-            Text("Profilul, postările, comentariile, punctele, contactele de urgență și istoricul locațiilor tale vor fi șterse definitiv. Acțiunea nu poate fi anulată.")
+            Text("Profilul, postările, comentariile, punctele, contactele de urgență și istoricul locațiilor tale vor fi șterse definitiv. Expedițiile viitoare la care s-au înscris alți membri se anulează. Acțiunea nu poate fi anulată.")
         }
         .alert("Confirmare finală", isPresented: $showDeleteStep2) {
             TextField(Self.deleteWord, text: $deleteConfirmText)

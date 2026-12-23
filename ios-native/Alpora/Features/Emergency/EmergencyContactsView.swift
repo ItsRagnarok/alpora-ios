@@ -195,8 +195,8 @@ struct EmergencyContactsView: View {
 
     private var infoSection: some View {
         Section("Cum funcționează") {
-            Label("Când pornești locația live de urgență, fiecare contact primește automat un link către poziția ta, prin SMS și email.", systemImage: "antenna.radiowaves.left.and.right")
-            Label("Dacă locația nu se mai actualizează 20 de minute, sunt anunțați din nou.", systemImage: "clock.badge.exclamationmark")
+            Label("Când pornești locația live de urgență, contactele cu email primesc automat un link către poziția ta. SMS-ul pentru toate contactele se deschide gata scris, tu doar îl trimiți.", systemImage: "antenna.radiowaves.left.and.right")
+            Label("Dacă locația nu se mai actualizează 20 de minute, contactele cu email sunt anunțate din nou.", systemImage: "clock.badge.exclamationmark")
             Label("Apelul la 112 sau Salvamont rămâne mereu gratuit, din ecranul SOS.", systemImage: "phone.fill")
         }
         .font(.footnote)

@@ -113,17 +113,6 @@ final class CapturiTests: XCTestCase {
         save("magazin-sos-2")
     }
 
-    func testMagazinComunitate() {
-        let app = open("-AlporaTab", "community")
-        for name in ["Cazări", "Ghizi"] {
-            let segment = app.buttons[name].firstMatch
-            XCTAssertTrue(segment.waitForExistence(timeout: 30))
-            segment.tap()
-            sleep(12)
-            save("magazin-\(name == "Ghizi" ? "ghizi" : "cazari")")
-        }
-    }
-
     func testMagazinConditii() {
         let app = open("-AlporaTab", "conditions")
         sleep(15)

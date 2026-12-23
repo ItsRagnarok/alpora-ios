@@ -50,19 +50,16 @@ targets:
           - UIInterfaceOrientationPortrait
         UIBackgroundModes:
           - location
-          - remote-notification
         CFBundleURLTypes:
           - CFBundleURLName: ro.alpora.app
             CFBundleURLSchemes:
               - ro.alpora.app
-        NSLocationWhenInUseUsageDescription: "Alpora îți arată poziția pe hartă și pe traseu, ca să nu te rătăcești."
-        NSLocationAlwaysAndWhenInUseUsageDescription: "Alpora îți înregistrează traseul și trimite locația de urgență chiar și când ecranul e blocat, doar cât timp pornești tu asta."
-        NSLocationAlwaysUsageDescription: "Alpora îți înregistrează traseul și trimite locația de urgență chiar și când ecranul e blocat, doar cât timp pornești tu asta."
+        NSLocationWhenInUseUsageDescription: "Alpora îți arată poziția pe hartă și pe traseu. Dacă pornești tu locația de urgență sau locația live, o trimite și contactelor sau prietenilor aleși de tine."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "Alpora îți înregistrează traseul și trimite locația contactelor de urgență sau prietenilor aleși de tine și când ecranul e blocat, doar cât timp ai pornit tu asta."
+        NSLocationAlwaysUsageDescription: "Alpora îți înregistrează traseul și trimite locația contactelor de urgență sau prietenilor aleși de tine și când ecranul e blocat, doar cât timp ai pornit tu asta."
         NSLocationTemporaryUsageDescriptionDictionary:
           SOS: "Alpora are nevoie de poziția exactă ca să o poți comunica la 112, la Salvamont și contactelor tale."
           Tracking: "Alpora are nevoie de locația precisă ca să înregistreze traseul și să te avertizeze dacă ieși de pe el."
-        NSPhotoLibraryUsageDescription: "Alpora folosește poze doar când alegi tu una pentru profil."
-        NSCameraUsageDescription: "Alpora folosește camera doar când faci o poză pentru profil."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ro.alpora.app

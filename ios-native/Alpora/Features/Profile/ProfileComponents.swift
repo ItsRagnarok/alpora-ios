@@ -47,10 +47,10 @@ struct ProfileWebLink: Identifiable {
     let url: URL
     var id: String { url.absoluteString }
 
-    static let terms = ProfileWebLink(url: URL(string: "https://alpora.ro/info/termeni")!)
-    static let privacy = ProfileWebLink(url: URL(string: "https://alpora.ro/info/confidentialitate")!)
-    static let rules = ProfileWebLink(url: URL(string: "https://alpora.ro/info/reguli-comunitate")!)
-    static let contact = ProfileWebLink(url: URL(string: "https://alpora.ro/info/contact")!)
+    static let terms = ProfileWebLink(url: URL(string: "https://alpora.ro/info/termeni?app=ios")!)
+    static let privacy = ProfileWebLink(url: URL(string: "https://alpora.ro/info/confidentialitate?app=ios")!)
+    static let rules = ProfileWebLink(url: URL(string: "https://alpora.ro/info/reguli-comunitate?app=ios")!)
+    static let contact = ProfileWebLink(url: URL(string: "https://alpora.ro/info/contact?app=ios")!)
 }
 
 enum ProfileContact {

@@ -102,12 +102,14 @@ struct CommunityHomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    Picker("Secțiune", selection: $segment) {
-                        ForEach(CommunitySegment.allCases) { s in
-                            Text(s.title).tag(s)
+                    if segments.count > 1 {
+                        Picker("Secțiune", selection: $segment) {
+                            ForEach(segments) { s in
+                                Text(s.title).tag(s)
+                            }
                         }
+                        .pickerStyle(.segmented)
                     }
-                    .pickerStyle(.segmented)
 
                     switch segment {
                     case .expeditions:
@@ -124,6 +126,14 @@ struct CommunityHomeView: View {
             .navigationTitle("Comunitate")
             .refreshable { await reload(force: true) }
             .task(id: segment) { await reload(force: false) }
+            .task {
+                async let guides: Void = store.loadGuides()
+                async let stays: Void = store.loadStays()
+                _ = await (guides, stays)
+            }
+            .onChange(of: segments) { _, now in
+                if !now.contains(segment) { segment = .expeditions }
+            }
             .onChange(of: appState.userId) { _, _ in
                 Task { await store.loadExpeditions(userId: appState.userId, force: true) }
             }
@@ -142,11 +152,28 @@ struct CommunityHomeView: View {
         }
     }
 
+    /// Ghizi and Cazări show up by themselves once partners have active offers.
+    private var segments: [CommunitySegment] {
+        CommunitySegment.allCases.filter { s in
+            switch s {
+            case .expeditions: return true
+            case .guides: return !(store.guides.value ?? []).isEmpty
+            case .stays: return !(store.stays.value ?? []).isEmpty
+            }
+        }
+    }
+
     private func reload(force: Bool) async {
+        if force {
+            // Pull to refresh also looks for new offers in the hidden sections.
+            async let guides: Void = store.loadGuides(force: true)
+            async let stays: Void = store.loadStays(force: true)
+            _ = await (guides, stays)
+        }
         switch segment {
         case .expeditions: await store.loadExpeditions(userId: appState.userId, force: force)
-        case .guides: await store.loadGuides(force: force)
-        case .stays: await store.loadStays(force: force)
+        case .guides: await store.loadGuides()
+        case .stays: await store.loadStays()
         }
     }
 }
