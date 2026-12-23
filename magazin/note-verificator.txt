@@ -1,0 +1,29 @@
+Alpora is a hiking app for the mountains of Romania. The interface is in Romanian. No special hardware is needed and it can be reviewed from anywhere: the map opens on Romania.
+
+DEMO ACCOUNT
+Profil tab > "Intră în cont sau creează unul" > sign in with the email and password given above. The account does not have Alpora Pro, so that the in-app purchase can be tested. Trails, map and mountain weather work without an account.
+
+ALPORA PRO (auto-renewable subscription, monthly and yearly)
+Profil > "Treci la Alpora Pro", or the locked avalanche card in the "Condiții" tab. Pro belongs to the user's Alpora account because its features are account based: emergency contacts and live emergency location, live location for friends, unlimited questions to Sherpa AI, Pro badge. That is why the app asks for sign-in before the purchase. Restore: "Restaurează achizițiile" on the same screen.
+
+BACKGROUND LOCATION
+Used only after the user starts one of these, and only until it is stopped:
+1. Trail recording: Trasee > open a trail > "Pornește traseul" > "Pornește înregistrarea". The track stays on the phone.
+2. Live emergency location (Pro): SOS button > "Pornește locația de urgență". It stops by itself after 12 hours.
+3. Live location for chosen friends (Pro): Comunitate > icon at the top left. It stops by itself after 6 hours.
+The system location indicator is visible the whole time.
+
+SOS SCREEN
+Alpora is not an emergency service and does not alert 112 or the mountain rescue. The buttons start a normal phone call. The live emergency location only sends a link to the contacts chosen by the user; the app opens a prepared text message that the user sends. This is written on the screen.
+
+USER CONTENT
+Members can publish group hikes ("Expediții") and a short profile. Texts with offensive words are refused when saved. Report and block: the "…" menu on an expedition or next to a member (Profil > Prieteni > search for "Gica", a demo member). Reports are checked within 24 hours. Blocked members: Profil > Setări.
+
+ACCOUNT DELETION
+Profil > Setări > Șterge contul.
+
+SHERPA AI
+The assistant asks for consent before the first message and names the provider (Anthropic) and the data sent. The consent can be withdrawn in Setări.
+
+CONTENT RIGHTS
+Trails and map data: OpenStreetMap and Mapbox. Photos: Wikimedia Commons, free licences, author shown under each photo. Weather: Open-Meteo, DWD, ANM and MET Norway open data (CC BY 4.0), credited in the app.
