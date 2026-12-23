@@ -68,6 +68,7 @@ jobs:
           xcodebuild test-without-building -project Alpora.xcodeproj -scheme AlporaCapturi \
             -destination "id=$UDID" -derivedDataPath build $ONLY -resultBundlePath rezultat.xcresult 2>&1 \
             | tee test.log | grep -E "Test Case|error:|TEST|INREGISTRARE" || true
+          xcrun simctl spawn "$UDID" log show --last 6m --style compact --predicate 'process == "Alpora" AND eventMessage CONTAINS "PROBA"' | cut -c1-220 | head -150 || true
           grep -q "TEST EXECUTE SUCCEEDED" test.log
 
       - name: Export

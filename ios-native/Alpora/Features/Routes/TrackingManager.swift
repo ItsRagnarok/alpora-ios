@@ -323,6 +323,7 @@ final class TrackingManager: NSObject, CLLocationManagerDelegate {
     }
 
     private func startBackgroundUpdates() {
+        NSLog("PROBA pornire")
         // Background updates only while recording (Info.plist has UIBackgroundModes=location).
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
@@ -540,6 +541,7 @@ final class TrackingManager: NSObject, CLLocationManagerDelegate {
 
     private func process(_ loc: CLLocation) {
         currentLocation = loc
+        NSLog("PROBA fix faza=%@ ha=%.1f va=%.1f varsta=%.1f viteza=%.1f lat=%.5f", String(describing: phase), loc.horizontalAccuracy, loc.verticalAccuracy, -loc.timestamp.timeIntervalSinceNow, loc.speed, loc.coordinate.latitude)
         guard phase == .recording || phase == .paused else { return }
         guard loc.horizontalAccuracy >= 0, loc.horizontalAccuracy <= 50,
               abs(loc.timestamp.timeIntervalSinceNow) < 30 else {
@@ -633,6 +635,7 @@ final class TrackingManager: NSObject, CLLocationManagerDelegate {
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         authorization = manager.authorizationStatus
+        NSLog("PROBA drepturi %d precizie %d", manager.authorizationStatus.rawValue, manager.accuracyAuthorization.rawValue)
         if manager.accuracyAuthorization == .fullAccuracy {
             needsPreciseLocation = false
         } else if phase == .recording {
@@ -656,7 +659,7 @@ final class TrackingManager: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        // kCLErrorLocationUnknown is temporary; denial arrives via the authorization callback.
+        NSLog("PROBA eroare %@", String(describing: error))
         if phase == .recording { markGPSWeak() }
     }
 }

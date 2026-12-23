@@ -503,6 +503,7 @@ final class EmergencyLocationManager: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let last = locations.last else { return }
+        NSLog("PROBA sos ha=%.1f varsta=%.1f", last.horizontalAccuracy, -last.timestamp.timeIntervalSinceNow)
         Task { @MainActor [weak self] in
             self?.handle(last)
         }
