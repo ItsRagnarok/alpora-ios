@@ -1,0 +1,35 @@
+# Proiectul aplicației plus proba automată care face capturile. Fluxul „Capturi” copiază
+# folderul acesta în ios-native/, ca proiectul publicat să rămână neschimbat.
+include:
+  - project.yml
+
+targets:
+  AlporaCapturi:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Capturi
+        excludes: ["*.storekit"]
+      - path: Capturi/Alpora.storekit
+        buildPhase: resources
+    dependencies:
+      - target: Alpora
+      - sdk: StoreKitTest.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ro.alpora.app.capturi
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Alpora
+
+schemes:
+  AlporaCapturi:
+    build:
+      targets:
+        Alpora: all
+        AlporaCapturi: [test]
+    run:
+      config: Debug
+      storeKitConfiguration: Capturi/Alpora.storekit
+    test:
+      config: Debug
+      targets: [AlporaCapturi]

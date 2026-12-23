@@ -1,0 +1,85 @@
+name: Capturi
+
+# Pozele pentru App Store Connect. Nu publică nimic.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/capturi*']
+
+concurrency:
+  group: capturi-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  capturi:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    env:
+      MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+          brew install xcodegen
+          cp -R capturi/. ios-native/
+          cd ios-native && xcodegen generate --spec capturi.yml
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ios-native/build/SourcePackages
+          key: spm-${{ hashFiles('ios-native/project.yml') }}
+
+      - name: Start the simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone 1') and 'Pro Max' in x['name']))")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl list devices | grep "$UDID"
+          xcrun simctl boot "$UDID"
+
+      - name: Build
+        working-directory: ios-native
+        run: |
+          xcodebuild build-for-testing -project Alpora.xcodeproj -scheme AlporaCapturi \
+            -destination "id=$UDID" -derivedDataPath build -clonedSourcePackagesDirPath build/SourcePackages \
+            MAPBOX_TOKEN="$MAPBOX_TOKEN" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -50; tail -20 build.log; exit 1; }
+
+      - name: Take the screenshots
+        working-directory: ios-native
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+          xcodebuild test-without-building -project Alpora.xcodeproj -scheme AlporaCapturi \
+            -destination "id=$UDID" -derivedDataPath build -resultBundlePath rezultat.xcresult 2>&1 \
+            | tee test.log | grep -E "Test Case|error:|TEST" || true
+          grep -q "TEST EXECUTE SUCCEEDED" test.log
+
+      - name: Export
+        if: always()
+        working-directory: ios-native
+        run: |
+          mkdir -p shots
+          xcrun xcresulttool export attachments --path rezultat.xcresult --output-path shots || true
+          python3 - <<'P'
+          import json, os
+          for t in json.load(open('shots/manifest.json')):
+              for a in t['attachments']:
+                  n = a['suggestedHumanReadableName'].split('_')[0]
+                  if n.startswith(('abonament', 'ecran')):
+                      os.rename('shots/' + a['exportedFileName'], f'shots/{n}.png')
+          P
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturi
+          path: ios-native/shots
+          retention-days: 14
