@@ -127,6 +127,7 @@ struct ConditionsHomeView: View {
                     onRetry: { Task { await load() } }
                 )
             }
+            ConditionsSourceCredit()
         }
     }
 

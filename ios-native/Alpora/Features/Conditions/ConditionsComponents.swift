@@ -224,12 +224,25 @@ struct ConditionsEmergencyCard: View {
     }
 }
 
+/// Sursa datelor meteo, cu linkuri, lângă valori: o cer licențele datelor.
+struct ConditionsSourceCredit: View {
+    var body: some View {
+        Text("Sursa datelor meteo: [Open-Meteo](https://open-meteo.com/), [Deutscher Wetterdienst](https://www.dwd.de/), [ANM, Meteo România](https://opendata.geo.meteoromania.ro/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ro). Valorile sunt prelucrate de Alpora.")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .opensWebLinksInApp()
+    }
+}
+
 /// Avertismentul de la finalul ecranelor de condiții.
 struct ConditionsDisclaimer: View {
     var body: some View {
-        Text("Date meteo publice (Open-Meteo), actualizate automat la fiecare 2 ore. Nivelul de risc e o estimare Alpora bazată pe vânt și ninsoare recentă, nu buletinul oficial de avalanșă ANM/Salvamont. Informativ, nu înlocuiește evaluarea la fața locului.")
-            .font(.caption2)
-            .italic()
-            .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            ConditionsSourceCredit()
+            Text("Nivelul de risc e o estimare Alpora bazată pe vânt și ninsoare recentă, nu buletinul oficial de avalanșă ANM/Salvamont. Informativ, nu înlocuiește evaluarea la fața locului.")
+                .font(.caption2)
+                .italic()
+                .foregroundStyle(.secondary)
+        }
     }
 }

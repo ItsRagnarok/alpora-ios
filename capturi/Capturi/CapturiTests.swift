@@ -45,6 +45,12 @@ final class CapturiTests: XCTestCase {
             let app = open("-AlporaTab", tab)
             sleep(30)
             save("ecran-\(tab)")
+            if tab == "conditions" {
+                let credit = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Sursa datelor meteo'")).firstMatch
+                for _ in 0..<8 where !(credit.exists && credit.isHittable) { app.swipeUp() }
+                sleep(2)
+                save("ecran-conditions-sursa")
+            }
             app.terminate()
         }
     }
