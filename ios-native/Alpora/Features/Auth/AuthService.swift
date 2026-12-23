@@ -57,13 +57,10 @@ enum AuthService {
 
     // MARK: Google
 
-    /// Google refuses embedded web views, so supabase-swift opens an
-    /// `ASWebAuthenticationSession` and catches `ro.alpora.app://auth-callback` (PKCE).
     static func signInWithGoogle() async throws {
-        _ = try await supabase.auth.signInWithOAuth(
-            provider: .google,
-            redirectTo: Config.oauthRedirect,
-            configure: { _ in }
+        let google = try await GoogleSignIn.shared.idToken()
+        _ = try await supabase.auth.signInWithIdToken(
+            credentials: OpenIDConnectCredentials(provider: .google, idToken: google.token, nonce: google.rawNonce)
         )
     }
 
@@ -220,7 +217,7 @@ enum AuthService {
             return "Această metodă de autentificare nu este configurată. Contactează suportul."
         }
         if m.contains("nonce") || m.contains("id token") || m.contains("id_token") {
-            return "Apple nu a putut confirma identitatea. Încearcă din nou."
+            return "Identitatea ta nu a putut fi confirmată. Încearcă din nou."
         }
         if m.contains("banned") { return "Acest cont este suspendat sau a fost șters." }
         if m.contains("network") || m.contains("offline") || m.contains("internet") {
@@ -285,7 +282,7 @@ enum AuthServiceError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-/// Nonce helpers for Sign in with Apple: the SHA256 goes on the Apple request,
+/// Nonce helpers for Apple and Google sign-in: the SHA256 goes on the request,
 /// the raw value goes to Supabase, which checks they match.
 enum AuthNonce {
     static func random(length: Int = 32) -> String {
