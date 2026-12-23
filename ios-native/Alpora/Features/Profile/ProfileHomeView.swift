@@ -15,6 +15,8 @@ struct ProfileHomeView: View {
                     appleAccessRemains = appleAccess
                     showDeletedNotice = true
                 })
+                // Another account: nothing opened by the previous one stays on screen.
+                .id(appState.userId)
             } else if appState.isLoadingSession {
                 ProgressView("Se încarcă…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

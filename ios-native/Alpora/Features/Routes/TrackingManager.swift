@@ -326,6 +326,9 @@ final class TrackingManager: NSObject, CLLocationManagerDelegate {
         // Background updates only while recording (Info.plist has UIBackgroundModes=location).
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
+        // Already running for the blue dot: only a restart gives a new first fix, so someone
+        // standing still does not see "Semnal GPS slab".
+        manager.stopUpdatingLocation()
         manager.startUpdatingLocation()
         // If iOS closes the app, the next significant move relaunches it in the
         // background (needs "Always") and the recording continues.

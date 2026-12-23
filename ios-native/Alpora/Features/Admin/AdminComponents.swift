@@ -48,6 +48,8 @@ final class AdminList<Item: Identifiable> {
         let current = generation
         do {
             let page = try await fetch(0, pageSize ?? 0)
+            // Leaving the screen midway must not store a half-loaded page.
+            try Task.checkCancellation()
             guard current == generation else { return }
             items = page
             offset = page.count

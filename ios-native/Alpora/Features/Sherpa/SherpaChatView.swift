@@ -20,6 +20,7 @@ struct SherpaChatView: View {
     @State private var showAuth = false
     @State private var showPaywall = false
     @State private var showConsent = false
+    @State private var showProCheckFailed = false
     @FocusState private var inputFocused: Bool
 
     private var session: SherpaSession { SherpaSession.shared }
@@ -54,6 +55,11 @@ struct SherpaChatView: View {
         .onChange(of: appState.isSignedIn) { _, signedIn in if signedIn { showAuth = false } }
         .sheet(isPresented: $showAuth) { AuthView() }
         .communitySafari($webLink)
+        .alert("Nu am putut verifica abonamentul", isPresented: $showProCheckFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Încearcă din nou peste câteva momente.")
+        }
         // Paywall-ul se închide singur după mesajul de confirmare.
         .sheet(isPresented: $showPaywall) { PaywallView() }
         .sheet(isPresented: $showConsent) {
@@ -106,8 +112,8 @@ struct SherpaChatView: View {
         if !appState.isSignedIn {
             SherpaNoticeCard(
                 icon: "person.crop.circle.badge.questionmark",
-                title: "Autentifică-te ca să vorbești cu Sherpa",
-                text: "Sherpa răspunde la întrebări despre Alpora și te ghidează prin aplicație.",
+                title: "Sherpa e inclus în Alpora Pro",
+                text: "Autentifică-te ca să vorbești cu Sherpa, dacă ai deja Pro, sau ca să activezi abonamentul.",
                 buttonTitle: "Autentifică-te",
                 action: { showAuth = true }
             )
@@ -180,7 +186,9 @@ struct SherpaChatView: View {
             switch result {
             case .proRequired:
                 input = text
-                showPaywall = true
+                // Abonamentul s-a putut încheia între timp: recitim starea lui.
+                await appState.refreshProfile()
+                if appState.isPro { showProCheckFailed = true } else { showPaywall = true }
             case .notSignedIn: showAuth = true
             case .consentRequired:
                 input = text

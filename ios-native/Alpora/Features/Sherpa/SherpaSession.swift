@@ -136,7 +136,8 @@ final class SherpaSession {
             messages.append(SherpaChatMessage(role: .assistant, content: "Sesiunea ta a expirat. Autentifică-te din nou ca să continuăm. 🔑", isLocal: true))
             return .notSignedIn
         } catch SherpaAPIError.proRequired {
-            messages.removeLast()
+            if messages.last?.role == .user { messages.removeLast() }
+            guard ownerId == userId, SherpaConsent.isGiven(userId: userId) else { return .failed }
             return .proRequired
         } catch {
             print("[Sherpa] request failed: \(error)")

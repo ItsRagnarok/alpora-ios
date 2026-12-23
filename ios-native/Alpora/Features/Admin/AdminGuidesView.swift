@@ -12,6 +12,7 @@ struct AdminGuidesView: View {
     @State private var showsReview = false
     @State private var note = ""
     @State private var busyId: UUID?
+    @State private var openingCertificateId: UUID?
     @State private var errorText: String?
     @State private var certificate: ProfileWebLink?
 
@@ -83,7 +84,7 @@ struct AdminGuidesView: View {
             } label: {
                 Label("Vezi certificatul", systemImage: "doc.text")
             }
-            .disabled(busyId != nil)
+            .disabled(busyId != nil || openingCertificateId != nil)
         } else {
             Label("Nu a trimis niciun certificat", systemImage: "exclamationmark.triangle")
                 .font(.subheadline)
@@ -103,13 +104,13 @@ struct AdminGuidesView: View {
                 } label: {
                     Label("Aprobă", systemImage: "checkmark")
                 }
-                .disabled(busyId != nil)
+                .disabled(busyId != nil || openingCertificateId != nil)
                 Button(role: .destructive) {
                     open(item, approve: false)
                 } label: {
                     Label("Respinge", systemImage: "xmark")
                 }
-                .disabled(busyId != nil)
+                .disabled(busyId != nil || openingCertificateId != nil)
             }
         }
     }
@@ -150,10 +151,10 @@ struct AdminGuidesView: View {
     }
 
     private func openCertificate(_ path: String, of item: AdminGuideItem) {
-        guard busyId == nil else { return }
-        busyId = item.id
+        guard busyId == nil, openingCertificateId == nil else { return }
+        openingCertificateId = item.id
         Task {
-            defer { busyId = nil }
+            defer { openingCertificateId = nil }
             do {
                 certificate = ProfileWebLink(url: try await AdminService.certificateURL(path: path))
             } catch {

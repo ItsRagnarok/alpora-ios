@@ -85,7 +85,10 @@ struct AdminReport {
         subject = text.prefix(1).uppercased() + String(text.dropFirst())
         reason = parts.dropFirst().joined(separator: "\nMotiv: ")
         reportedUserId = Self.onlyId(in: feedback.message, after: "https://alpora.ro/community/")
-        expeditionId = Self.onlyId(in: feedback.message, after: "https://alpora.ro/expeditions/")
+        // A link written in the reason of a profile report is not the reported expedition.
+        expeditionId = parts[0].hasPrefix("expediția „")
+            ? Self.onlyId(in: feedback.message, after: "https://alpora.ro/expeditions/")
+            : nil
     }
 
     /// Names, titles and reasons are written by members and could hold a link to somebody
