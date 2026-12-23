@@ -94,24 +94,34 @@ final class CapturiTests: XCTestCase {
         allowLocation()
         sleep(12)
         save("magazin-gps")
+    }
+
+    /// Înregistrarea unei ture: telefonul „merge” pe traseu cu `simctl location start`, pornit din flux.
+    func testInregistrare() {
+        let app = open("-AlporaTab", "routes")
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 30))
+        sleep(6)
+        search.tap()
+        search.typeText("Lacul Bucura - V\n")
+        let route = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Lacul Bucura - Vârful Peleaga'")).firstMatch
+        XCTAssertTrue(route.waitForExistence(timeout: 20))
+        route.tap()
+        let start = app.buttons["Pornește traseul"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        sleep(6)
+        start.tap()
         let record = app.buttons["Pornește înregistrarea"]
         XCTAssertTrue(record.waitForExistence(timeout: 10))
         record.tap()
-        sleep(3)
-        allowLocation()
-        // Punctele traseului (OpenStreetMap), ca înregistrarea să meargă pe linia lui.
-        let points: [(Double, Double)] = [
-            (45.35811, 22.87654), (45.35854, 22.87691), (45.35904, 22.87719), (45.35936, 22.87767), (45.35941, 22.87817),
-            (45.35961, 22.87869), (45.36000, 22.87912), (45.36036, 22.87958), (45.36075, 22.87993), (45.36113, 22.88033),
-            (45.36141, 22.88083), (45.36186, 22.88120), (45.36216, 22.88169), (45.36238, 22.88223), (45.36265, 22.88275),
-            (45.36314, 22.88279), (45.36361, 22.88305), (45.36393, 22.88353), (45.36391, 22.88411),
-        ]
-        for (index, point) in points.enumerated() {
-            simulateLocation(point.0, point.1, altitude: 2040 + Double(index) * 10)
-            sleep(3)
-        }
-        sleep(6)
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 10) { allow.tap() }
+        sleep(75)
         save("magazin-inregistrare")
+        let measured = app.staticTexts.allElementsBoundByIndex.prefix(40).map(\.label)
+        print("INREGISTRARE", measured)
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Semnal GPS slab'")).firstMatch.exists)
+        XCTAssertFalse(measured.contains("0 m"), "Distanța nu a crescut")
     }
 
     func testMagazinSOS() {
@@ -140,10 +150,10 @@ final class CapturiTests: XCTestCase {
         save("magazin-masiv")
     }
 
-    private func simulateLocation(_ latitude: Double, _ longitude: Double, altitude: Double = 2041) {
+    private func simulateLocation(_ latitude: Double, _ longitude: Double) {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(
             coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
-            altitude: altitude, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: Date()))
+            altitude: 2041, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: Date()))
     }
 
     private func allowLocation() {

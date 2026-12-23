@@ -20,7 +20,7 @@ jobs:
     env:
       MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
       # Pe ramura „claude/capturi-magazin” se fac doar pozele pentru pagina din App Store.
-      ONLY: ${{ startsWith(github.ref_name, 'claude/capturi-magazin') && '-only-testing:AlporaCapturi/CapturiTests/testMagazinTraseu -only-testing:AlporaCapturi/CapturiTests/testMagazinSOS -only-testing:AlporaCapturi/CapturiTests/testMagazinConditii' || '' }}
+      ONLY: ${{ startsWith(github.ref_name, 'claude/capturi-magazin') && '-only-testing:AlporaCapturi/CapturiTests/testInregistrare' || '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -62,9 +62,12 @@ jobs:
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/Alpora.app
           xcrun simctl privacy "$UDID" grant location-always ro.alpora.app
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+          if [ -n "$ONLY" ]; then
+            xcrun simctl location "$UDID" start --speed=5 --interval=1 45.35811,22.87654 45.35854,22.87691 45.35904,22.87719 45.35936,22.87767 45.35941,22.87817 45.35961,22.87869 45.36,22.87912 45.36036,22.87958 45.36075,22.87993 45.36113,22.88033 45.36141,22.88083 45.36186,22.8812 45.36216,22.88169 45.36238,22.88223 45.36265,22.88275 45.36314,22.88279 45.36361,22.88305 45.36393,22.88353 45.36391,22.88411 45.36403,22.88467 45.36381,22.88517 45.36355,22.88565 45.36334,22.88617
+          fi
           xcodebuild test-without-building -project Alpora.xcodeproj -scheme AlporaCapturi \
             -destination "id=$UDID" -derivedDataPath build $ONLY -resultBundlePath rezultat.xcresult 2>&1 \
-            | tee test.log | grep -E "Test Case|error:|TEST" || true
+            | tee test.log | grep -E "Test Case|error:|TEST|INREGISTRARE" || true
           grep -q "TEST EXECUTE SUCCEEDED" test.log
 
       - name: Export
