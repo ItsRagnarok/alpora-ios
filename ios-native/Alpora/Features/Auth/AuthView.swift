@@ -68,6 +68,7 @@ struct AuthView: View {
             }
             .interactiveDismissDisabled(isBusy)
         }
+        .opensWebLinksInApp()
     }
 
     // MARK: Sections

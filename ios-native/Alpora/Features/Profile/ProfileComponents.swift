@@ -53,6 +53,11 @@ struct ProfileWebLink: Identifiable {
     static let contact = ProfileWebLink(url: URL(string: "https://alpora.ro/info/contact")!)
 }
 
+enum ProfileContact {
+    /// Same address as alpora.ro/info/contact.
+    static let mail = URL(string: "mailto:contact@alpora.ro?subject=Suport")!
+}
+
 struct ProfileSafariView: UIViewControllerRepresentable {
     let url: URL
     func makeUIViewController(context: Context) -> SFSafariViewController {

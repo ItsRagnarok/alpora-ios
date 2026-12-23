@@ -2,28 +2,31 @@ import SwiftUI
 
 // MARK: - List
 
+/// The expedition opened from the list, with a message to show at the top.
+private struct ExpeditionOpened: Hashable {
+    let item: ExpeditionItem
+    var notice: String?
+}
+
 /// "Expediții" segment: upcoming expeditions (signed-in users only, as on the web: RLS).
 struct ExpeditionListView: View {
     @Environment(AppState.self) private var appState
     let store: CommunityStore
-    @State private var webLink: CommunityWebLink?
+    @State private var opened: ExpeditionOpened?
+    @State private var created: ExpeditionOpened?
+    @State private var showEditor = false
 
     var body: some View {
-        Group {
+        // A real container, not Group: the opened screen and the form must survive a change of state below.
+        VStack(spacing: 0) {
             if !appState.isSignedIn {
-                VStack(spacing: 0) {
-                    CommunityMessageView(
-                        systemImage: "person.3.fill",
-                        title: "Expediții cu comunitatea",
-                        message: "Autentifică-te ca să vezi expedițiile viitoare, cine participă și să te înscrii.",
-                        actionTitle: "Autentificare",
-                        action: { _ = appState.requireSignIn() }
-                    )
-                    Button("Vezi expedițiile pe alpora.ro") {
-                        webLink = CommunityWebLink(url: Config.siteURL.appendingPathComponent("expeditions"))
-                    }
-                    .font(.subheadline)
-                }
+                CommunityMessageView(
+                    systemImage: "person.3.fill",
+                    title: "Expediții cu comunitatea",
+                    message: "Autentifică-te ca să vezi expedițiile viitoare, cine participă și să te înscrii.",
+                    actionTitle: "Autentificare",
+                    action: { _ = appState.requireSignIn() }
+                )
                 .alporaCard()
             } else {
                 switch store.expeditions {
@@ -42,7 +45,38 @@ struct ExpeditionListView: View {
                 }
             }
         }
-        .communitySafari($webLink)
+        // Not a link on the card: the screen stays open when the card moves or leaves the list.
+        .navigationDestination(item: $opened) { target in
+            ExpeditionDetailView(item: target.item, store: store, notice: target.notice)
+        }
+        .sheet(isPresented: $showEditor, onDismiss: openCreated) {
+            ExpeditionEditorView { created = ExpeditionOpened(item: newItem($0), notice: "Expediție creată!") }
+        }
+    }
+
+    private func organize() {
+        if appState.requireSignIn() { showEditor = true }
+    }
+
+    /// After the form closes: open the new expedition and refresh the list.
+    private func openCreated() {
+        guard let target = created else { return }
+        created = nil
+        opened = target
+        let userId = appState.userId
+        Task { await store.loadExpeditions(userId: userId, force: true) }
+    }
+
+    private func newItem(_ expedition: Expedition) -> ExpeditionItem {
+        let me = appState.profile
+        return ExpeditionItem(
+            expedition: expedition,
+            organizer: ExpeditionPerson(userId: expedition.userId, fullName: me?.fullName, avatarUrl: me?.avatarUrl,
+                                        city: me?.city, guideVerified: me?.guideVerified, verified: me?.verified),
+            participants: [],
+            participantCount: 0,
+            isJoined: false
+        )
     }
 
     @ViewBuilder
@@ -50,16 +84,25 @@ struct ExpeditionListView: View {
         let me = appState.userId
         let mine = items.filter { $0.isJoined || $0.isOrganizer(me) }
         let others = items.filter { !($0.isJoined || $0.isOrganizer(me)) }
-        if items.isEmpty {
+        let past = store.toFinalize
+        if items.isEmpty && past.isEmpty {
             CommunityMessageView(
                 systemImage: "mountain.2",
                 title: "Nicio expediție programată",
-                message: "Momentan nu sunt expediții viitoare. Poți organiza una de pe alpora.ro.",
-                actionTitle: "Organizează pe alpora.ro",
-                action: { webLink = CommunityWebLink(url: Config.siteURL.appendingPathComponent("expeditions")) }
+                message: "Momentan nu sunt expediții viitoare. Poți organiza tu una.",
+                actionTitle: "Organizează o expediție",
+                action: organize
             )
         } else {
             VStack(alignment: .leading, spacing: 12) {
+                Button(action: organize) {
+                    Label("Organizează o expediție", systemImage: "plus")
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                if !past.isEmpty {
+                    sectionTitle("De finalizat")
+                    ForEach(past) { item in card(item) }
+                }
                 if !mine.isEmpty {
                     sectionTitle("Înscrierile mele")
                     ForEach(mine) { item in card(item) }
@@ -80,8 +123,8 @@ struct ExpeditionListView: View {
     }
 
     private func card(_ item: ExpeditionItem) -> some View {
-        NavigationLink {
-            ExpeditionDetailView(item: item, store: store)
+        Button {
+            opened = ExpeditionOpened(item: item)
         } label: {
             ExpeditionCard(item: item, isMine: item.isOrganizer(appState.userId))
         }
@@ -206,10 +249,15 @@ struct ExpeditionDetailView: View {
     @State private var errorText: String?
     @State private var infoText: String?
     @State private var showLeaveConfirm = false
-    @State private var webLink: CommunityWebLink?
+    @State private var showFinalizeConfirm = false
+    @State private var showDeleteConfirm = false
+    @State private var showEditor = false
+    /// The user's payment for a paid trip was recorded (nil: not known yet).
+    @State private var paid: Bool?
 
-    init(item: ExpeditionItem, store: CommunityStore) {
+    init(item: ExpeditionItem, store: CommunityStore, notice: String? = nil) {
         _item = State(initialValue: item)
+        _infoText = State(initialValue: notice)
         self.store = store
     }
 
@@ -262,11 +310,14 @@ struct ExpeditionDetailView: View {
                 linkedRoute = try? await CommunityService.fetchRoute(id: rid)
             }
         }
+        .task { await loadPaid() }
+        .sheet(isPresented: $showEditor) {
+            ExpeditionEditorView(expedition: exp, onSaved: edited)
+        }
         .confirmationDialog("Renunți la participare?", isPresented: $showLeaveConfirm, titleVisibility: .visible) {
             Button("Renunță", role: .destructive) { Task { await leave() } }
             Button("Rămân înscris", role: .cancel) {}
         }
-        .communitySafari($webLink)
     }
 
     // MARK: Sections
@@ -331,28 +382,18 @@ struct ExpeditionDetailView: View {
                     .foregroundStyle(Brand.success)
             }
             if isOrganizer {
-                Label("Ești organizatorul acestei expediții.", systemImage: "star.fill")
-                    .font(.subheadline.weight(.semibold))
-                Button {
-                    webLink = CommunityWebLink(url: exp.webURL)
-                } label: {
-                    Label("Gestionează pe alpora.ro", systemImage: "safari")
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.bordered)
+                organizerTools
             } else if item.isJoined {
                 if exp.isPaidGuided {
-                    Text("Loc rezervat. Detaliile plății și confirmarea le găsești pe alpora.ro.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Button {
-                        webLink = CommunityWebLink(url: exp.webURL)
-                    } label: {
-                        Label("Vezi pe alpora.ro", systemImage: "safari")
-                            .frame(maxWidth: .infinity)
+                    if paid == true {
+                        Label("Plată înregistrată, loc confirmat", systemImage: "checkmark.seal.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Brand.success)
+                    } else {
+                        Text(paid == nil ? "Loc rezervat." : "Loc rezervat. Plata nu este înregistrată încă.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.bordered)
                 } else {
                     Label("Ești înscris. Ne vedem pe munte!", systemImage: "checkmark.seal.fill")
                         .font(.subheadline.weight(.semibold))
@@ -375,16 +416,6 @@ struct ExpeditionDetailView: View {
                 disabledButton("Expediția este \(exp.statusLabel.lowercased())")
             } else if item.isFull {
                 disabledButton("Expediția este completă")
-            } else if exp.isPaidGuided {
-                Button {
-                    webLink = CommunityWebLink(url: exp.webURL)
-                } label: {
-                    Label("Rezervă pe alpora.ro", systemImage: "creditcard")
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                Text("Excursiile cu ghid plătite se rezervă și se plătesc pe site.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             } else {
                 Button {
                     Task { await join() }
@@ -396,13 +427,70 @@ struct ExpeditionDetailView: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(isBusy)
+                if exp.isPaidGuided {
+                    Text("Îți rezervi doar locul. În aplicație nu se face nicio plată.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }
 
+    @ViewBuilder
+    private var organizerTools: some View {
+        HStack {
+            Label("Ești organizatorul acestei expediții.", systemImage: "star.fill")
+                .font(.subheadline.weight(.semibold))
+            Spacer(minLength: 0)
+            if isBusy { ProgressView() }
+        }
+        if ExpeditionEditorService.canFinalize(exp) {
+            Button {
+                showFinalizeConfirm = true
+            } label: {
+                Label("Marchează ca finalizată", systemImage: "checkmark.circle")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(isBusy)
+            .confirmationDialog("Finalizezi expediția?", isPresented: $showFinalizeConfirm, titleVisibility: .visible) {
+                Button("Finalizează") { Task { await finalize() } }
+                Button("Anulează", role: .cancel) {}
+            } message: {
+                Text("Expediția va fi marcată ca finalizată, iar tu și participanții veți primi puncte în Scorul Alpora. Această acțiune nu poate fi anulată.")
+            }
+        }
+        HStack(spacing: 10) {
+            Button {
+                showEditor = true
+            } label: {
+                Label("Editează expediția", systemImage: "pencil")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.bordered)
+            Button(role: .destructive) {
+                showDeleteConfirm = true
+            } label: {
+                Image(systemName: "trash")
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.bordered)
+            .tint(Brand.danger)
+            .accessibilityLabel("Șterge expediția")
+            .confirmationDialog("Ștergi expediția?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+                Button("Șterge", role: .destructive) { Task { await delete() } }
+                Button("Anulează", role: .cancel) {}
+            } message: {
+                Text("Această acțiune nu poate fi anulată.")
+            }
+        }
+        .disabled(isBusy)
+    }
+
     private var joinTitle: String {
-        if let left = item.spotsLeft { return "Particip (\(CommunityFormat.places(left)))" }
-        return "Particip"
+        let verb = exp.isGuideLed == true ? "Rezervă" : "Particip"
+        if let left = item.spotsLeft { return "\(verb) (\(CommunityFormat.places(left)))" }
+        return verb
     }
 
     private func disabledButton(_ title: String) -> some View {
@@ -495,8 +583,8 @@ struct ExpeditionDetailView: View {
                 if let seats = exp.availableCarSeats {
                     CommunityFact(systemImage: "car.fill", caption: "Locuri în mașină", value: "\(seats)")
                 }
-                if let lvl = exp.minExperienceLabel {
-                    CommunityFact(systemImage: "figure.hiking", caption: "Experiență minimă", value: lvl)
+                if let lvl = exp.minExperienceLevel, !lvl.isEmpty {
+                    CommunityFact(systemImage: "figure.hiking", caption: "Experiență minimă", value: ExpeditionMinLevel.label(lvl))
                 }
             }
         }
@@ -538,6 +626,7 @@ struct ExpeditionDetailView: View {
     // MARK: Actions
 
     private func join() async {
+        guard !isBusy else { return }
         guard let uid = appState.userId else {
             _ = appState.requireSignIn()
             return
@@ -563,7 +652,7 @@ struct ExpeditionDetailView: View {
     }
 
     private func leave() async {
-        guard let uid = appState.userId else { return }
+        guard !isBusy, let uid = appState.userId else { return }
         isBusy = true
         errorText = nil
         infoText = nil
@@ -577,9 +666,59 @@ struct ExpeditionDetailView: View {
         isBusy = false
     }
 
-    private func organizerBlocked() {
+    private func edited(_ saved: Expedition) {
+        item.expedition = saved
+        errorText = nil
+        infoText = "Expediție actualizată."
+        store.update(item)
+        refreshList()
+    }
+
+    private func finalize() async {
+        guard !isBusy else { return }
+        isBusy = true
+        errorText = nil
+        infoText = nil
+        do {
+            try await ExpeditionEditorService.finalize(id: exp.id)
+            item.expedition.status = "finalized"
+            infoText = "Expediția a fost marcată ca finalizată."
+            refreshList()
+        } catch {
+            errorText = ExpeditionEditorService.message(error, fallback: "Nu am putut finaliza expediția.")
+        }
+        await reload()
+        isBusy = false
+    }
+
+    private func delete() async {
+        guard !isBusy else { return }
+        isBusy = true
+        errorText = nil
+        infoText = nil
+        do {
+            try await ExpeditionEditorService.delete(id: exp.id)
+            store.remove(id: exp.id)
+            refreshList()
+            dismiss()
+        } catch {
+            errorText = ExpeditionEditorService.message(error, fallback: "Nu am putut șterge expediția.")
+        }
+        isBusy = false
+    }
+
+    private func refreshList() {
         let userId = appState.userId
         Task { await store.loadExpeditions(userId: userId, force: true) }
+    }
+
+    private func loadPaid() async {
+        guard let uid = appState.userId, item.isJoined, exp.isPaidGuided else { return }
+        if let value = try? await ExpeditionEditorService.isPaid(expeditionId: exp.id, userId: uid) { paid = value }
+    }
+
+    private func organizerBlocked() {
+        refreshList()
         dismiss()
     }
 
@@ -588,6 +727,7 @@ struct ExpeditionDetailView: View {
         if let fresh = try? await CommunityService.fetchExpedition(id: exp.id, userId: uid) {
             item = fresh
             store.update(fresh)
+            await loadPaid()
         }
     }
 }

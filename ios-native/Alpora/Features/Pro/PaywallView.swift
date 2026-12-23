@@ -72,6 +72,7 @@ struct PaywallView: View {
         }
         // Rezultatul plății apare aici, deci ecranul nu se închide din greșeală înainte.
         .interactiveDismissDisabled(store.isBusy)
+        .opensWebLinksInApp()
         // Un mesaj neconfirmat nu trebuie să apară la următoarea deschidere.
         .onDisappear { store.notice = nil }
     }

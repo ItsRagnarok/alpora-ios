@@ -49,6 +49,15 @@ final class CapturiTests: XCTestCase {
         }
     }
 
+    func testFormulare() {
+        for form in ["stay", "guide", "expedition"] {
+            let app = open("-AlporaTab", "community", "-AlporaForm", form)
+            sleep(12)
+            save("ecran-form-\(form)")
+            app.terminate()
+        }
+    }
+
     private func open(_ arguments: String...) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = arguments + ["-AppleLanguages", "(ro)", "-AppleLocale", "ro_RO"]

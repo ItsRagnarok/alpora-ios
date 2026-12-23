@@ -2,7 +2,7 @@ import SwiftUI
 import SafariServices
 import UIKit
 
-// MARK: - In-app Safari (bookings, payments and organizer tools stay on alpora.ro)
+// MARK: - In-app Safari (legal pages and the few pages that exist only on alpora.ro)
 
 struct CommunitySafariView: UIViewControllerRepresentable {
     let url: URL
@@ -30,6 +30,23 @@ extension View {
             CommunitySafariView(url: item.url)
                 .ignoresSafeArea()
         }
+    }
+
+    /// Web links inside this view open in the app instead of leaving for Safari.
+    func opensWebLinksInApp() -> some View { modifier(InAppWebLinks()) }
+}
+
+private struct InAppWebLinks: ViewModifier {
+    @State private var link: CommunityWebLink?
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.openURL, OpenURLAction { url in
+                guard url.scheme == "https" else { return .systemAction }
+                link = CommunityWebLink(url: url)
+                return .handled
+            })
+            .communitySafari($link)
     }
 }
 

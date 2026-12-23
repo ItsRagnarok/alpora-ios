@@ -220,7 +220,10 @@ struct ProfileSettingsView: View {
             Button { webLink = .privacy } label: {
                 Label("Politica de confidențialitate", systemImage: "hand.raised")
             }
-            Button { webLink = .contact } label: {
+            Button {
+                // No mail app: the contact page.
+                openURL(ProfileContact.mail) { opened in if !opened { webLink = .contact } }
+            } label: {
                 Label("Contact și suport", systemImage: "envelope")
             }
         }

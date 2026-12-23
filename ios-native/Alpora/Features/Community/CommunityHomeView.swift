@@ -6,6 +6,8 @@ import Observation
 @Observable
 final class CommunityStore {
     var expeditions: CommunityLoad<[ExpeditionItem]> = .idle
+    /// The user's own past expeditions that still wait to be finalized.
+    var toFinalize: [ExpeditionItem] = []
     var guides: CommunityLoad<[GuideService]> = .idle
     var stays: CommunityLoad<[StayPartner]> = .idle
     /// User the expeditions were loaded for (joined flags depend on it).
@@ -14,15 +16,20 @@ final class CommunityStore {
     func loadExpeditions(userId: UUID?, force: Bool = false) async {
         guard let userId else {
             expeditions = .idle
+            toFinalize = []
             expeditionsUserId = nil
             return
         }
         if !force, expeditionsUserId == userId, expeditions.value != nil { return }
+        if expeditionsUserId != userId { toFinalize = [] }
         if expeditions.value == nil || expeditionsUserId != userId { expeditions = .loading }
         do {
             let items = try await CommunityService.fetchUpcomingExpeditions(userId: userId)
             expeditions = .loaded(items)
             expeditionsUserId = userId
+            if let past = try? await ExpeditionEditorService.fetchToFinalize(userId: userId), expeditionsUserId == userId {
+                toFinalize = past
+            }
         } catch {
             if expeditions.value == nil || expeditionsUserId != userId {
                 expeditions = .failed(CommunityErrorText.message(error, fallback: "Nu am putut încărca expedițiile."))
@@ -30,11 +37,20 @@ final class CommunityStore {
         }
     }
 
-    /// Replaces one expedition after join / leave (detail screen).
+    /// Replaces one expedition after join / leave / edit (detail screen).
     func update(_ item: ExpeditionItem) {
+        if let index = toFinalize.firstIndex(where: { $0.id == item.id }) {
+            if item.expedition.isOpen { toFinalize[index] = item } else { toFinalize.remove(at: index) }
+        }
         guard var list = expeditions.value, let index = list.firstIndex(where: { $0.id == item.id }) else { return }
         list[index] = item
         expeditions = .loaded(list)
+    }
+
+    /// Takes out a deleted expedition without waiting for the next load.
+    func remove(id: UUID) {
+        toFinalize.removeAll { $0.id == id }
+        if let list = expeditions.value { expeditions = .loaded(list.filter { $0.id != id }) }
     }
 
     func loadGuides(force: Bool = false) async {

@@ -90,9 +90,10 @@ struct StayCard: View {
 // MARK: - Detail
 
 struct StayDetailView: View {
+    @Environment(AppState.self) private var appState
     @Environment(\.openURL) private var openURL
     @State private var stay: StayPartner
-    @State private var webLink: CommunityWebLink?
+    @State private var showBooking = false
     @State private var didLoadDetail = false
 
     /// The web page doesn't show the partner's phone / email (bookings go through
@@ -138,12 +139,14 @@ struct StayDetailView: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     Button {
-                        webLink = CommunityWebLink(url: stay.webURL)
+                        if appState.requireSignIn() { showBooking = true }
                     } label: {
-                        Label("Rezervă pe alpora.ro", systemImage: "calendar.badge.plus")
+                        Label("Rezervă", systemImage: "calendar.badge.plus")
                     }
                     .buttonStyle(PrimaryButtonStyle())
-                    Text("Alegi datele de check-in și check-out și plătești online pe site. Poate fi nevoie să te autentifici și acolo.")
+                    Text(appState.isSignedIn
+                         ? "Alegi datele de check-in și check-out și trimiți cererea de rezervare."
+                         : "Alegi datele de check-in și check-out și trimiți cererea de rezervare, cu contul tău Alpora.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -181,7 +184,7 @@ struct StayDetailView: View {
             }
             didLoadDetail = true
         }
-        .communitySafari($webLink)
+        .sheet(isPresented: $showBooking) { BookingSheet(item: .stay(stay)) }
     }
 
     @ViewBuilder

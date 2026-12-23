@@ -43,6 +43,7 @@ private struct ProfileBenefitItem: Identifiable {
 
 private struct ProfileSignedOutView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.openURL) private var openURL
     @State private var webLink: ProfileWebLink?
 
     private let benefits: [ProfileBenefitItem] = [
@@ -97,7 +98,10 @@ private struct ProfileSignedOutView: View {
                     HStack(spacing: 18) {
                         Button("Termeni") { webLink = .terms }
                         Button("Confidențialitate") { webLink = .privacy }
-                        Button("Contact") { webLink = .contact }
+                        Button("Contact") {
+                            // No mail app: the contact page.
+                            openURL(ProfileContact.mail) { opened in if !opened { webLink = .contact } }
+                        }
                     }
                     .font(.footnote)
                     .tint(.secondary)
@@ -147,6 +151,7 @@ private struct ProfileSignedInView: View {
                     }
                     savedRoutesCard
                     friendsCard
+                    bookingsCard
                     safetyCard
                 }
                 .padding(.horizontal, 16)
@@ -472,6 +477,34 @@ private struct ProfileSignedInView: View {
                     }
                 }
             }
+        }
+        .alporaCard()
+    }
+
+    // MARK: Bookings
+
+    private var bookingsCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ProfileSectionTitle("Rezervări", systemImage: "calendar")
+            NavigationLink {
+                MyBookingsView()
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "bed.double.fill")
+                        .foregroundStyle(Brand.primary)
+                        .frame(width: 32)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Rezervările mele").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                        Text("Cazările și turele cu ghid rezervate prin Alpora.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
         .alporaCard()
     }

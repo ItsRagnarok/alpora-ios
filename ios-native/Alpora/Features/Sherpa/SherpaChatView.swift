@@ -14,7 +14,7 @@ struct SherpaChatView: View {
 
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
+    @State private var webLink: CommunityWebLink?
 
     @State private var input = ""
     @State private var showAuth = false
@@ -53,6 +53,7 @@ struct SherpaChatView: View {
         .onChange(of: appState.userId) { _, newValue in session.bind(to: newValue) }
         .onChange(of: appState.isSignedIn) { _, signedIn in if signedIn { showAuth = false } }
         .sheet(isPresented: $showAuth) { AuthView() }
+        .communitySafari($webLink)
         // Paywall-ul se închide singur după mesajul de confirmare.
         .sheet(isPresented: $showPaywall) { PaywallView() }
         .sheet(isPresented: $showConsent) {
@@ -204,13 +205,13 @@ struct SherpaChatView: View {
         }
     }
 
-    /// Deschide o pagină sugerată de Sherpa: tab-ul nativ echivalent sau site-ul.
+    /// Deschide o pagină sugerată de Sherpa: tab-ul nativ echivalent sau pagina de pe site, în aplicație.
     private func open(_ link: SherpaNavLink) {
         if let tab = SherpaNavigation.tab(for: link.path) {
             appState.selectedTab = tab
             if showsCloseButton { dismiss() }
         } else {
-            openURL(Config.siteURL.appendingPathComponent(String(link.path.dropFirst())))
+            webLink = CommunityWebLink(url: Config.siteURL.appendingPathComponent(String(link.path.dropFirst())))
         }
     }
 }
@@ -223,8 +224,8 @@ enum SherpaNavigation {
             return .routes
         case "/profile":
             return .profile
-        // Există doar pe site: se deschid în browser, nu în tab-ul Comunitate.
-        case "/expeditions/new", "/community/map", "/community/saved":
+        // Există doar pe site, nu în tab-ul Comunitate.
+        case "/community/map", "/community/saved":
             return nil
         default:
             if path.hasPrefix("/community") || path.hasPrefix("/expeditions") {
@@ -262,6 +263,7 @@ struct SherpaConsentSheet: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Link("Politica de confidențialitate", destination: ProLegal.privacy)
+                        .opensWebLinksInApp()
                         .font(.footnote.weight(.semibold))
                 }
                 .padding(20)

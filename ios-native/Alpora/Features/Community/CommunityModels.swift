@@ -32,7 +32,7 @@ struct Expedition: Codable, Identifiable, Hashable {
 
     var webURL: URL { Config.siteURL.appendingPathComponent("expeditions/\(id.uuidString.lowercased())") }
 
-    /// Paid, guide-led trips are booked on the website (online payment flow).
+    /// Paid, guide-led trips cannot be joined in the app while online payment is off.
     var isPaidGuided: Bool { isGuideLed == true && priceLei != nil }
 
     var statusLabel: String {
@@ -158,7 +158,7 @@ struct StayPartner: Codable, Identifiable, Hashable {
     var contactNote: String?
 
     static let listColumns = "id,name,location_label,region,county,photo_urls,amenities,price_per_night_cents,capacity"
-    // Host phone/email are not shown in the app (bookings go through alpora.ro, like the web).
+    // Host phone/email are not shown in the app (bookings go through Alpora, like the web).
     static let detailColumns = listColumns + ",description"
 
     var photoURLs: [URL] { (photoUrls ?? []).compactMap(URL.init(string:)) }

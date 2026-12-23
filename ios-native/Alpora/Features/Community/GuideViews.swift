@@ -123,7 +123,7 @@ struct GuidePhoto: View {
 struct GuideDetailView: View {
     @Environment(AppState.self) private var appState
     let service: GuideService
-    @State private var webLink: CommunityWebLink?
+    @State private var showBooking = false
 
     private var guide: GuidePartnerPublic? { service.guidePartners }
 
@@ -197,20 +197,20 @@ struct GuideDetailView: View {
                 }
             }
         }
-        .communitySafari($webLink)
+        .sheet(isPresented: $showBooking) { BookingSheet(item: .guide(service)) }
     }
 
     private var bookingSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button {
-                webLink = CommunityWebLink(url: service.webURL)
+                if appState.requireSignIn() { showBooking = true }
             } label: {
-                Label("Rezervă pe alpora.ro", systemImage: "calendar.badge.plus")
+                Label("Rezervă", systemImage: "calendar.badge.plus")
             }
             .buttonStyle(PrimaryButtonStyle())
             Text(appState.isSignedIn
-                 ? "Alegi data și numărul de participanți, apoi plătești online pe site. Poate fi nevoie să te autentifici și acolo."
-                 : "Alegi data și numărul de participanți, apoi plătești online pe site, cu contul tău Alpora.")
+                 ? "Alegi data și numărul de participanți și trimiți cererea de rezervare."
+                 : "Alegi data și numărul de participanți și trimiți cererea de rezervare, cu contul tău Alpora.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

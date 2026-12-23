@@ -43,6 +43,7 @@ struct RootView: View {
             // `-AlporaPaywall YES`: opens the Pro screen for the CI screenshots.
             if UserDefaults.standard.bool(forKey: "AlporaPaywall") { appState.showPaywall = true }
         }
+        .modifier(CaptureForms())
         #endif
         .task(id: appState.userId) {
             // The session was just loaded or changed: check the live shares with the server.
@@ -110,3 +111,23 @@ struct SOSButton: View {
         .accessibilityLabel("Urgență")
     }
 }
+
+#if DEBUG
+/// `-AlporaForm stay|guide|expedition`: opens a form with sample data for the CI screenshots.
+private struct CaptureForms: ViewModifier {
+    @State private var form = UserDefaults.standard.string(forKey: "AlporaForm")
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: Binding(get: { form != nil }, set: { if !$0 { form = nil } })) {
+            switch form {
+            case "stay":
+                BookingSheet(item: .stay(StayPartner(id: UUID(), name: "Cabana Exemplu", pricePerNightCents: 25_000)))
+            case "guide":
+                BookingSheet(item: .guide(GuideService(id: UUID(), title: "Tură exemplu", priceCents: 40_000, maxParticipants: 8)))
+            default:
+                ExpeditionEditorView { _ in }
+            }
+        }
+    }
+}
+#endif
