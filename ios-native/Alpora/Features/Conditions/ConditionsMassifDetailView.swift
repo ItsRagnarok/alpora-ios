@@ -209,7 +209,7 @@ struct ConditionsMassifDetailView: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 6) {
             Divider()
-            Label(massif.sourceLine ?? "Date meteo publice (Open-Meteo)", systemImage: "mappin.and.ellipse")
+            Label(massif.sourceLine ?? "Date meteo publice", systemImage: "mappin.and.ellipse")
             if let updated = massif.updatedAt {
                 Label("Actualizat \(ConditionsFormat.relative(updated)) (\(Format.dateTimeFormatter.string(from: updated)))",
                       systemImage: "clock")

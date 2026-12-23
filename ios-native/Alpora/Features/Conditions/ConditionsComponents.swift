@@ -227,7 +227,7 @@ struct ConditionsEmergencyCard: View {
 /// Sursa datelor meteo, cu linkuri, lângă valori: o cer licențele datelor.
 struct ConditionsSourceCredit: View {
     var body: some View {
-        Text("Sursa datelor meteo: [Open-Meteo](https://open-meteo.com/), [Deutscher Wetterdienst](https://www.dwd.de/), [ANM, Meteo România](https://opendata.geo.meteoromania.ro/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ro). Valorile sunt prelucrate de Alpora.")
+        Text("Sursa datelor meteo: [Open-Meteo](https://open-meteo.com/), [Deutscher Wetterdienst](https://www.dwd.de/), [ANM, Meteo România](https://opendata.geo.meteoromania.ro/), [MET Norway](https://www.met.no/en), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ro). Valorile sunt prelucrate de Alpora.")
             .font(.caption2)
             .foregroundStyle(.secondary)
             .opensWebLinksInApp()
