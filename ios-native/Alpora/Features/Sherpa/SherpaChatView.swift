@@ -7,8 +7,8 @@ import SwiftUI
 /// ```swift
 /// .sheet(isPresented: $showSherpa) { NavigationStack { SherpaChatView(showsCloseButton: true) } }
 /// ```
-/// Conturile fără Pro au `SherpaUsage.freeDailyLimit` întrebări pe zi; la limită
-/// ecranul oferă upgrade la Alpora Pro.
+/// Sherpa e inclus în Alpora Pro: conturile fără Pro văd în locul câmpului de
+/// scris un buton către abonament.
 struct SherpaChatView: View {
     var showsCloseButton: Bool = false
 
@@ -20,6 +20,7 @@ struct SherpaChatView: View {
     @State private var showAuth = false
     @State private var showPaywall = false
     @State private var showConsent = false
+    @State private var showProCheckFailed = false
     @FocusState private var inputFocused: Bool
 
     private var session: SherpaSession { SherpaSession.shared }
@@ -54,6 +55,11 @@ struct SherpaChatView: View {
         .onChange(of: appState.isSignedIn) { _, signedIn in if signedIn { showAuth = false } }
         .sheet(isPresented: $showAuth) { AuthView() }
         .communitySafari($webLink)
+        .alert("Nu am putut verifica abonamentul", isPresented: $showProCheckFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Încearcă din nou peste câteva momente.")
+        }
         // Paywall-ul se închide singur după mesajul de confirmare.
         .sheet(isPresented: $showPaywall) { PaywallView() }
         .sheet(isPresented: $showConsent) {
@@ -106,16 +112,16 @@ struct SherpaChatView: View {
         if !appState.isSignedIn {
             SherpaNoticeCard(
                 icon: "person.crop.circle.badge.questionmark",
-                title: "Autentifică-te ca să vorbești cu Sherpa",
-                text: "Sherpa răspunde la întrebări despre Alpora și te ghidează prin aplicație.",
+                title: "Sherpa e inclus în Alpora Pro",
+                text: "Autentifică-te ca să vorbești cu Sherpa, dacă ai deja Pro, sau ca să activezi abonamentul.",
                 buttonTitle: "Autentifică-te",
                 action: { showAuth = true }
             )
-        } else if limitReached {
+        } else if !mayHavePro {
             SherpaNoticeCard(
                 icon: "sparkles",
-                title: "Ai folosit cele \(SherpaUsage.freeDailyLimit) întrebări gratuite de azi",
-                text: "Mâine primești altele. Cu Alpora Pro, Sherpa e nelimitat, plus locație de urgență, locație live cu prietenii și riscul de avalanșă pe masiv.",
+                title: "Sherpa e inclus în Alpora Pro",
+                text: "Cu Alpora Pro îl întrebi oricând. Primești și locație de urgență, locație live pentru prieteni și riscul de avalanșă pe masiv.",
                 buttonTitle: "Treci la Alpora Pro",
                 action: { showPaywall = true }
             )
@@ -126,11 +132,6 @@ struct SherpaChatView: View {
 
     private var inputBar: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let remaining = remainingFree {
-                Text(remaining == 1 ? "Îți mai rămâne o întrebare gratuită azi" : "Îți mai rămân \(remaining) întrebări gratuite azi")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
             HStack(alignment: .bottom, spacing: 8) {
                 TextField("Scrie mesajul tău…", text: $input, axis: .vertical)
                     .lineLimit(1...5)
@@ -167,20 +168,8 @@ struct SherpaChatView: View {
         !session.isSending && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// nil pentru Pro (nelimitat) sau când starea Pro nu e cunoscută încă.
-    private var remainingFree: Int? {
-        _ = session.usageVersion // recitește după fiecare răspuns
-        guard !hasUnlimited, let uid = appState.userId else { return nil }
-        return SherpaUsage.remainingToday(userId: uid)
-    }
-
-    /// Nu limităm un cont a cărui stare Pro nu a putut fi citită.
-    private var hasUnlimited: Bool { appState.isPro || appState.isProUnknown }
-
-    private var limitReached: Bool {
-        guard let remaining = remainingFree else { return false }
-        return remaining <= 0
-    }
+    /// Nu oprim un cont a cărui stare Pro nu a putut fi citită: atunci decide serverul.
+    private var mayHavePro: Bool { appState.isPro || appState.isProUnknown }
 
     private func send() {
         let text = input
@@ -193,9 +182,13 @@ struct SherpaChatView: View {
         }
         input = ""
         Task {
-            let result = await session.send(text, userId: appState.userId, isPro: hasUnlimited)
+            let result = await session.send(text, userId: appState.userId, mayHavePro: mayHavePro)
             switch result {
-            case .limitReached: showPaywall = true
+            case .proRequired:
+                input = text
+                // Abonamentul s-a putut încheia între timp: recitim starea lui.
+                await appState.refreshProfile()
+                if appState.isPro { showProCheckFailed = true } else { showPaywall = true }
             case .notSignedIn: showAuth = true
             case .consentRequired:
                 input = text
@@ -250,7 +243,7 @@ struct SherpaConsentSheet: View {
                     SherpaHeaderCard()
                     Text("Înainte să vorbești cu Sherpa")
                         .font(.title2.weight(.bold))
-                    Text("Sherpa este un asistent AI. Ca să îți răspundă, Alpora trimite datele de mai jos companiei Anthropic, din SUA, care generează răspunsurile.")
+                    Text("Sherpa este asistentul AI al Alpora. Ca să îți răspundă, folosește doar datele de mai jos.")
                     VStack(alignment: .leading, spacing: 10) {
                         Label("Mesajele pe care i le scrii lui Sherpa", systemImage: "text.bubble")
                         Label("Conversația curentă, ca să înțeleagă contextul", systemImage: "clock.arrow.circlepath")
@@ -259,7 +252,8 @@ struct SherpaConsentSheet: View {
                     .font(.subheadline)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .alporaCard()
-                    Text("Nu scrie în conversație date sensibile, cum ar fi parole sau informații medicale. Îți poți retrage acordul oricând din Profil › Setări › Sherpa AI.")
+                    // App Store 5.1.2(i): who receives the data must be named here, before the first message.
+                    Text("Datele sunt trimise pentru procesare la furnizorul nostru de servicii AI, Anthropic (SUA). Nu scrie date sensibile, cum ar fi parole sau informații medicale. Îți poți retrage acordul oricând din Profil › Setări › Sherpa AI.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Link("Politica de confidențialitate", destination: ProLegal.privacy)

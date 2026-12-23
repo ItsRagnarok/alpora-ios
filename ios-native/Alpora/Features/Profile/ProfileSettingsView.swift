@@ -195,7 +195,7 @@ struct ProfileSettingsView: View {
         } header: {
             Text("Sherpa AI")
         } footer: {
-            Text("Sherpa răspunde cu ajutorul companiei Anthropic, care primește mesajele tale către el, conversația curentă și prenumele tău. Fără acordul tău nu trimitem nimic.")
+            Text("Sherpa este asistentul AI al Alpora. Mesajele tale, conversația curentă și prenumele sunt procesate de furnizorul nostru de servicii AI, Anthropic. Fără acordul tău nu trimitem nimic.")
         }
     }
 

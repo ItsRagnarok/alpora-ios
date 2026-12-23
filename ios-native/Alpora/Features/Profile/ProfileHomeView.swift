@@ -15,6 +15,8 @@ struct ProfileHomeView: View {
                     appleAccessRemains = appleAccess
                     showDeletedNotice = true
                 })
+                // Another account: nothing opened by the previous one stays on screen.
+                .id(appState.userId)
             } else if appState.isLoadingSession {
                 ProgressView("Se încarcă…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -144,6 +146,9 @@ private struct ProfileSignedInView: View {
                     headerCard
                     if !appState.isPro && !appState.isProUnknown {
                         proCard
+                    }
+                    if let userId = appState.userId, model.adminUserId == userId {
+                        adminCard
                     }
                     statsRow
                     if !model.friendRequests.isEmpty {
@@ -323,7 +328,7 @@ private struct ProfileSignedInView: View {
                     .background(Color.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Treci la Alpora Pro").font(.headline)
-                    Text("Risc de avalanșă pe masiv, locație live cu prietenii și Sherpa AI nelimitat.")
+                    Text("Risc de avalanșă pe masiv, locație live cu prietenii și asistentul Sherpa AI.")
                         .font(.caption)
                         .opacity(0.9)
                         .multilineTextAlignment(.leading)
@@ -336,6 +341,32 @@ private struct ProfileSignedInView: View {
             .background(Brand.gradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
+    }
+
+    // MARK: Admin
+
+    private var adminCard: some View {
+        NavigationLink {
+            AdminHomeView()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "shield.lefthalf.filled")
+                    .foregroundStyle(Brand.primary)
+                    .frame(width: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Administrare").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    Text("Feedback, utilizatori, rezervări și starea sistemului.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .alporaCard()
     }
 
     // MARK: Stats

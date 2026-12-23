@@ -65,6 +65,15 @@ final class CapturiTests: XCTestCase {
         }
     }
 
+    func testAdmin() {
+        let app = open("-AlporaTab", "profile", "-AlporaForm", "admin")
+        sleep(12)
+        save("ecran-admin")
+        app.swipeUp()
+        sleep(2)
+        save("ecran-admin-2")
+    }
+
     /// Pozele pentru pagina din App Store: un traseu real, cu poziția simulată la Lacul Bucura.
     func testMagazinTraseu() {
         simulateLocation(45.3595, 22.8745)
