@@ -22,4 +22,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install --quiet pyjwt cryptography
-      - run: python3 magazin/fisa.py
+      # Fișa a fost completată cu magazin/fisa.py la rularea dinainte.
+      - run: python3 magazin/poze.py
