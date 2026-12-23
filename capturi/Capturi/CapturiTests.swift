@@ -1,3 +1,4 @@
+import CoreLocation
 import StoreKitTest
 import XCTest
 
@@ -61,6 +62,88 @@ final class CapturiTests: XCTestCase {
             sleep(12)
             save("ecran-form-\(form)")
             app.terminate()
+        }
+    }
+
+    /// Pozele pentru pagina din App Store: un traseu real, cu poziția simulată la Lacul Bucura.
+    func testMagazinTraseu() {
+        simulateLocation(45.3595, 22.8745)
+        let app = open("-AlporaTab", "routes")
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 30))
+        sleep(8)
+        search.tap()
+        search.typeText("Bucura\n")
+        sleep(12)
+        save("magazin-trasee")
+        let route = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Lacul Bucura - Vârful Peleaga'")).firstMatch
+        for _ in 0..<8 where !(route.exists && route.isHittable) { app.swipeUp() }
+        route.tap()
+        sleep(15)
+        save("magazin-detaliu")
+        app.swipeUp()
+        sleep(10)
+        save("magazin-harta-profil")
+        app.swipeUp()
+        sleep(3)
+        save("magazin-harta-profil-2")
+        let start = app.buttons["Pornește traseul"]
+        for _ in 0..<5 where !(start.exists && start.isHittable) { app.swipeDown() }
+        start.tap()
+        sleep(8)
+        allowLocation()
+        sleep(12)
+        save("magazin-gps")
+    }
+
+    func testMagazinSOS() {
+        simulateLocation(45.3595, 22.8745)
+        let app = open("-AlporaTab", "map")
+        sleep(12)
+        app.buttons["Urgență"].firstMatch.tap()
+        sleep(4)
+        let allow = app.buttons["Permite accesul la locație"]
+        if allow.exists { allow.tap() }
+        sleep(3)
+        allowLocation()
+        sleep(12)
+        save("magazin-sos")
+        app.swipeUp()
+        sleep(3)
+        save("magazin-sos-2")
+    }
+
+    func testMagazinComunitate() {
+        let app = open("-AlporaTab", "community")
+        for name in ["Cazări", "Ghizi"] {
+            let segment = app.buttons[name].firstMatch
+            XCTAssertTrue(segment.waitForExistence(timeout: 30))
+            segment.tap()
+            sleep(12)
+            save("magazin-\(name == "Ghizi" ? "ghizi" : "cazari")")
+        }
+    }
+
+    func testMagazinConditii() {
+        let app = open("-AlporaTab", "conditions")
+        sleep(15)
+        save("magazin-conditii")
+        app.staticTexts["Munții Bucegi"].firstMatch.tap()
+        sleep(8)
+        save("magazin-masiv")
+    }
+
+    private func simulateLocation(_ latitude: Double, _ longitude: Double) {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+            altitude: 2041, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: Date()))
+    }
+
+    private func allowLocation() {
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for label in ["Allow While Using App", "Permite când aplicația este utilizată", "Allow Once"] where board.buttons[label].exists {
+            board.buttons[label].tap()
+            return
         }
     }
 
