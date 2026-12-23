@@ -284,7 +284,7 @@ struct EmergencyHomeView: View {
             } else if appState.isProUnknown {
                 EmergencyRetryRow(text: "Nu am putut verifica abonamentul. Verifică semnalul și încearcă din nou.") { await load() }
             } else if !appState.isPro {
-                Text("Contactele tale de încredere primesc un link către poziția ta live: automat pe email și prin SMS trimis de pe telefonul tău. Dacă nu se mai actualizează 20 de minute, primesc un nou email.")
+                Text("Contactele tale de încredere primesc un link către poziția ta live: automat pe email și prin SMS trimis de pe telefonul tău. Dacă nu se mai actualizează 20 de minute, contactele cu email sunt anunțate din nou.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Button {
@@ -317,9 +317,14 @@ struct EmergencyHomeView: View {
 
     private var startContent: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("La pornire trimitem un email cu linkul către locația ta live și îți deschidem SMS-ul gata scris pentru contacte: apasă „Trimite”. Dacă locația nu se mai actualizează 20 de minute, contactele primesc un nou email.")
+            Text("La pornire trimitem contactelor cu email linkul către locația ta live și îți deschidem SMS-ul gata scris pentru contacte: apasă „Trimite”. Dacă locația nu se mai actualizează 20 de minute, contactele cu email sunt anunțate din nou.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+            if !hasEmailContact {
+                Label("Niciun contact nu are email, deci alerta automată după 20 de minute nu ajunge la nimeni. Adaugă o adresă la Contacte de urgență.", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(Brand.warning)
+            }
             TextField("Unde ești? (ex: Vârful Omu, opțional)", text: $model.label)
                 .textFieldStyle(.roundedBorder)
                 .submitLabel(.done)
@@ -389,7 +394,7 @@ struct EmergencyHomeView: View {
                 }
                 trackMap
                 linkBox(active)
-                if model.justStarted {
+                if model.justStarted && hasEmailContact {
                     Label("Am trimis email contactelor care au adresa completată. Pe celelalte anunță-le prin SMS, cu butonul de mai sus.", systemImage: "checkmark.circle.fill")
                         .font(.caption)
                         .foregroundStyle(Brand.success)
@@ -574,6 +579,9 @@ struct EmergencyHomeView: View {
         }
     }
 
+    /// Only contacts with an email address are alerted by the server.
+    private var hasEmailContact: Bool { model.contacts.contains { !($0.email ?? "").isEmpty } }
+
     private var isActive: Bool { model.active != nil || locator.emergencyShareId != nil }
 
     private func load() async {
@@ -597,7 +605,7 @@ struct EmergencyHomeView: View {
     private func start() async {
         await model.start()
         guard model.justStarted, let active = model.active,
-              !model.contactPhones.isEmpty, EmergencyMessageComposer.canSendText else { return }
+              !model.contactPhones.isEmpty else { return }
         sendSMS(active)
     }
 

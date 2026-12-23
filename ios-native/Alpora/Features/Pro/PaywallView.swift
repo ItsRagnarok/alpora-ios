@@ -90,7 +90,7 @@ struct PaywallView: View {
                 .foregroundStyle(.white)
             Text("Vezi mai mult munte,\ncară mai puțină grijă.")
                 .font(.title2.weight(.bold))
-            Text("Când pornești locația de urgență, contactele tale sunt anunțate dacă nu se mai actualizează. În plus: Sherpa AI nelimitat, locația ta live pentru prieteni și riscul de avalanșă pe fiecare masiv.")
+            Text("Când pornești locația de urgență, contactele cu adresă de email sunt anunțate automat dacă poziția ta nu se mai actualizează. În plus: Sherpa AI nelimitat, locația ta live pentru prieteni și riscul de avalanșă pe fiecare masiv.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
@@ -394,7 +394,7 @@ struct ProBenefit {
 
     static let all: [ProBenefit] = [
         ProBenefit(icon: "exclamationmark.shield.fill", title: "Locație de urgență",
-                   detail: "Contacte de încredere alertate automat dacă locația ta live nu se mai actualizează",
+                   detail: "Contactele de încredere cu email sunt alertate automat dacă locația ta live nu se mai actualizează",
                    essential: true),
         ProBenefit(icon: "sparkles", title: "Sherpa AI nelimitat",
                    detail: "Fără plafon zilnic de întrebări către ghidul Alpora"),

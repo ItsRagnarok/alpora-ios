@@ -82,6 +82,7 @@ final class ProStore {
     // MARK: - Produse
 
     func loadProducts(force: Bool = false) async {
+        guard !isLoadingProducts else { return }
         if !force, !products.isEmpty { return }
         isLoadingProducts = true
         productsLoadFailed = false

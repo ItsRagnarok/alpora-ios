@@ -399,9 +399,7 @@ struct MyBookingsView: View {
                         CommunityMessageView(
                             systemImage: "calendar",
                             title: "Nicio rezervare încă",
-                            message: "Cazările și turele cu ghid pe care le rezervi apar aici.",
-                            actionTitle: "Vezi ghizi și cazări",
-                            action: { appState.selectedTab = .community }
+                            message: "Cazările și turele cu ghid pe care le rezervi apar aici."
                         )
                     } else {
                         ForEach(items) { BookingRow(booking: $0) }

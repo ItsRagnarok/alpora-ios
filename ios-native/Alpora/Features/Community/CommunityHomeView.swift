@@ -124,7 +124,7 @@ struct CommunityHomeView: View {
             }
             .background(Brand.background)
             .navigationTitle("Comunitate")
-            .refreshable { await reload(force: true) }
+            .refreshable { await Task { await reload(force: true) }.value }
             .task(id: segment) { await reload(force: false) }
             .task {
                 async let guides: Void = store.loadGuides()
@@ -166,12 +166,14 @@ struct CommunityHomeView: View {
     private func reload(force: Bool) async {
         if force {
             // Pull to refresh also looks for new offers in the hidden sections.
+            async let expeditions: Void = store.loadExpeditions(userId: appState.userId, force: true)
             async let guides: Void = store.loadGuides(force: true)
             async let stays: Void = store.loadStays(force: true)
-            _ = await (guides, stays)
+            _ = await (expeditions, guides, stays)
+            return
         }
         switch segment {
-        case .expeditions: await store.loadExpeditions(userId: appState.userId, force: force)
+        case .expeditions: await store.loadExpeditions(userId: appState.userId)
         case .guides: await store.loadGuides()
         case .stays: await store.loadStays()
         }
