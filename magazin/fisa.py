@@ -2,7 +2,9 @@
 from asc import APP, ApiError, call, draft_version, get, get_or_none, patch
 
 NOTES = open("magazin/note-verificator.txt", encoding="utf-8").read().strip()
-EULA = "Termeni de utilizare (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
+# The description already ends with the terms, privacy and EULA links; an earlier run added them twice.
+DUPLICATE = ("\n\nTermeni de utilizare (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
+             "\nPolitica de confidențialitate: https://alpora.ro/info/confidentialitate")
 failed = []
 
 
@@ -49,10 +51,10 @@ def description():
     out = []
     for loc in get(f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations"):
         text = loc["attributes"]["description"] or ""
-        if EULA not in text:
-            text = text.rstrip() + "\n\n" + EULA + "\nPolitica de confidențialitate: https://alpora.ro/info/confidentialitate"
+        if text.endswith(DUPLICATE):
+            text = text.removesuffix(DUPLICATE)
             patch("appStoreVersionLocalizations", loc["id"], {"description": text})
-        out.append(f"{loc['attributes']['locale']} {len(text)} caractere\n{text}\n")
+        out.append(f"{loc['attributes']['locale']} {len(text)} caractere, se termină cu: {text[-90:]!r}")
     return "\n".join(out)
 
 
@@ -70,14 +72,14 @@ def review():
 def countries():
     if get_or_none(f"/v1/apps/{APP}/appAvailabilityV2"):
         return "erau deja alese"
-    ids = [t["id"] for t in get("/v1/territories", limit=200) if t["id"] != "CHN"]
+    ids = [t["id"] for t in get("/v1/territories", limit=200)]
     call("POST", "/v2/appAvailabilities", {
         "data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True},
                  "relationships": {"app": {"data": {"type": "apps", "id": APP}},
                                    "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${%s}" % i} for i in ids]}}},
-        "included": [{"type": "territoryAvailabilities", "id": "${%s}" % i, "attributes": {"available": True},
+        "included": [{"type": "territoryAvailabilities", "id": "${%s}" % i, "attributes": {"available": i != "CHN"},
                       "relationships": {"territory": {"data": {"type": "territories", "id": i}}}} for i in ids]})
-    return f"{len(ids)} țări, fără China (ca la abonamente)"
+    return f"{len(ids) - 1} țări, fără China (ca la abonamente)"
 
 
 step("Link confidențialitate", privacy_url)
