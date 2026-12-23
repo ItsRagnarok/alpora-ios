@@ -58,6 +58,9 @@ jobs:
         working-directory: ios-native
         run: |
           xcrun simctl bootstatus "$UDID" -b
+          # Accesul la locație e dat dinainte, ca hărțile și ecranul SOS să arate poziția simulată.
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/Alpora.app
+          xcrun simctl privacy "$UDID" grant location-always ro.alpora.app
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 || true
           xcodebuild test-without-building -project Alpora.xcodeproj -scheme AlporaCapturi \
             -destination "id=$UDID" -derivedDataPath build $ONLY -resultBundlePath rezultat.xcresult 2>&1 \
