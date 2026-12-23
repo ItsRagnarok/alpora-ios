@@ -20,6 +20,10 @@ final class ProfileHomeModel {
     var friendsLoaded = false
     var friendsError: String?
 
+    /// The user whose admin role the server has confirmed. Compare it with the signed-in
+    /// user: nil while unknown, for everybody else and after an error.
+    private(set) var adminUserId: UUID?
+
     var isLoading = false
     var loadError: String?
     /// Short-lived confirmation / error shown as a banner.
@@ -41,6 +45,7 @@ final class ProfileHomeModel {
         friendRequests = []
         friendsLoaded = false
         friendsError = nil
+        adminUserId = nil
         loadError = nil
         toast = nil
     }
@@ -55,7 +60,8 @@ final class ProfileHomeModel {
         async let statsTask: Void = loadStats(userId: userId)
         async let routesTask: Void = loadSavedRoutes()
         async let friendsTask: Void = loadFriends()
-        _ = await (profileTask, phoneTask, statsTask, routesTask, friendsTask)
+        async let adminTask: Void = loadAdminRole(userId: userId)
+        _ = await (profileTask, phoneTask, statsTask, routesTask, friendsTask, adminTask)
     }
 
     func loadProfile(userId: UUID, appState: AppState) async {
@@ -79,6 +85,18 @@ final class ProfileHomeModel {
             phoneLoaded = true
         } catch {
             print("[Profile] phone load failed: \(error)")
+        }
+    }
+
+    private func loadAdminRole(userId: UUID) async {
+        do {
+            let isAdmin = try await AdminService.isAdmin(userId: userId)
+            guard !Task.isCancelled else { return }
+            adminUserId = isAdmin ? userId : nil
+        } catch {
+            // Cancelled because another screen was opened (maybe the admin one): nothing changed.
+            guard !Task.isCancelled else { return }
+            adminUserId = nil
         }
     }
 

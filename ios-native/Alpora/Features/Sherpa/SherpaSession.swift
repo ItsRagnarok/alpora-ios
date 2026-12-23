@@ -48,41 +48,6 @@ enum SherpaText {
     }
 }
 
-/// Limita de întrebări pentru conturile fără Pro.
-///
-/// Pe web, Pro promite „Sherpa AI nelimitat – fără plafon zilnic”, dar funcția
-/// `sherpa-ai` nu impune încă nicio limită pe server. Aplicația aplică local o
-/// limită zilnică (pe cont și pe zi calendaristică); limita reală trebuie pusă și
-/// pe server ca să nu poată fi ocolită.
-enum SherpaUsage {
-    static let freeDailyLimit = 10
-
-    private static let dayFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = TimeZone(identifier: "Europe/Bucharest")
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
-
-    private static func key(_ userId: UUID, _ date: Date = Date()) -> String {
-        "alpora.sherpa.used.\(userId.uuidString).\(dayFormatter.string(from: date))"
-    }
-
-    static func usedToday(userId: UUID) -> Int {
-        UserDefaults.standard.integer(forKey: key(userId))
-    }
-
-    static func remainingToday(userId: UUID) -> Int {
-        max(0, freeDailyLimit - usedToday(userId: userId))
-    }
-
-    static func recordUse(userId: UUID) {
-        let k = key(userId)
-        UserDefaults.standard.set(UserDefaults.standard.integer(forKey: k) + 1, forKey: k)
-    }
-}
-
 /// Acordul pentru trimiterea datelor către Anthropic (App Store 5.1.2(i)),
 /// păstrat pe acest iPhone, separat pentru fiecare cont.
 enum SherpaConsent {
@@ -96,7 +61,7 @@ enum SherpaSendResult: Equatable {
     case consentRequired
     case replied
     case failed
-    case limitReached
+    case proRequired
     case notSignedIn
 }
 
@@ -109,8 +74,6 @@ final class SherpaSession {
 
     private(set) var messages: [SherpaChatMessage] = [SherpaChatMessage(role: .assistant, content: SherpaText.greeting, isLocal: true)]
     private(set) var isSending = false
-    /// Crește la fiecare răspuns primit, ca ecranul să recitească limita.
-    private(set) var usageVersion = 0
     /// Se schimbă când acordul e dat sau retras, ca ecranele să îl recitească.
     private var consentVersion = 0
     @ObservationIgnored private var ownerId: UUID?
@@ -146,12 +109,13 @@ final class SherpaSession {
         reset()
     }
 
-    func send(_ rawText: String, userId: UUID?, isPro: Bool) async -> SherpaSendResult {
+    /// `mayHavePro`: Pro sau stare necunoscută (fără semnal la pornire); atunci decide serverul.
+    func send(_ rawText: String, userId: UUID?, mayHavePro: Bool) async -> SherpaSendResult {
         let text = String(rawText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(SherpaAPI.maxMessageChars))
         guard !text.isEmpty, !isSending else { return .failed }
         guard let userId else { return .notSignedIn }
+        guard mayHavePro else { return .proRequired }
         guard SherpaConsent.isGiven(userId: userId) else { return .consentRequired }
-        if !isPro && SherpaUsage.remainingToday(userId: userId) <= 0 { return .limitReached }
 
         let history = messages
             .filter { !$0.isLocal }
@@ -167,12 +131,13 @@ final class SherpaSession {
             // Contul s-a schimbat sau acordul a fost retras: conversația a fost deja golită.
             guard ownerId == userId, SherpaConsent.isGiven(userId: userId) else { return .failed }
             messages.append(SherpaChatMessage(role: .assistant, content: reply.isEmpty ? SherpaText.empty : reply))
-            if !isPro { SherpaUsage.recordUse(userId: userId) }
-            usageVersion += 1
             return .replied
         } catch SherpaAPIError.unauthorized {
             messages.append(SherpaChatMessage(role: .assistant, content: "Sesiunea ta a expirat. Autentifică-te din nou ca să continuăm. 🔑", isLocal: true))
             return .notSignedIn
+        } catch SherpaAPIError.proRequired {
+            messages.removeLast()
+            return .proRequired
         } catch {
             print("[Sherpa] request failed: \(error)")
             messages.append(SherpaChatMessage(role: .assistant, content: SherpaText.offline, isLocal: true))
@@ -183,6 +148,8 @@ final class SherpaSession {
 
 enum SherpaAPIError: Error {
     case unauthorized
+    /// Serverul spune că acest cont nu are Alpora Pro.
+    case proRequired
     case server(String)
 }
 
@@ -231,6 +198,7 @@ enum SherpaAPI {
             return (reply.reply ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         } catch FunctionsError.httpError(let code, let data) {
             if code == 401 { throw SherpaAPIError.unauthorized }
+            if code == 403 { throw SherpaAPIError.proRequired }
             let reply = try? AlporaJSON.decoder.decode(Reply.self, from: data)
             throw SherpaAPIError.server(reply?.error ?? "HTTP \(code)")
         }

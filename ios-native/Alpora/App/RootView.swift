@@ -113,7 +113,7 @@ struct SOSButton: View {
 }
 
 #if DEBUG
-/// `-AlporaForm stay|guide|expedition`: opens a form with sample data for the CI screenshots.
+/// `-AlporaForm stay|guide|expedition|admin`: opens a screen with sample data for the CI screenshots.
 private struct CaptureForms: ViewModifier {
     @State private var form = UserDefaults.standard.string(forKey: "AlporaForm")
 
@@ -124,6 +124,8 @@ private struct CaptureForms: ViewModifier {
                 BookingSheet(item: .stay(StayPartner(id: UUID(), name: "Cabana Exemplu", pricePerNightCents: 25_000)))
             case "guide":
                 BookingSheet(item: .guide(GuideService(id: UUID(), title: "Tură exemplu", priceCents: 40_000, maxParticipants: 8)))
+            case "admin":
+                NavigationStack { AdminHomeView(sample: .sample()) }
             default:
                 ExpeditionEditorView { _ in }
             }

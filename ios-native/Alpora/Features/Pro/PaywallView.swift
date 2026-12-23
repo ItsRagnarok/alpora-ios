@@ -90,7 +90,7 @@ struct PaywallView: View {
                 .foregroundStyle(.white)
             Text("Vezi mai mult munte,\ncară mai puțină grijă.")
                 .font(.title2.weight(.bold))
-            Text("Când pornești locația de urgență, contactele cu adresă de email sunt anunțate automat dacă poziția ta nu se mai actualizează. În plus: Sherpa AI nelimitat, locația ta live pentru prieteni și riscul de avalanșă pe fiecare masiv.")
+            Text("Când pornești locația de urgență, contactele cu adresă de email sunt anunțate automat dacă poziția ta nu se mai actualizează. În plus: asistentul Sherpa AI, locația ta live pentru prieteni și riscul de avalanșă pe fiecare masiv.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
@@ -396,8 +396,8 @@ struct ProBenefit {
         ProBenefit(icon: "exclamationmark.shield.fill", title: "Locație de urgență",
                    detail: "Contactele de încredere cu email sunt alertate automat dacă locația ta live nu se mai actualizează",
                    essential: true),
-        ProBenefit(icon: "sparkles", title: "Sherpa AI nelimitat",
-                   detail: "Fără plafon zilnic de întrebări către ghidul Alpora"),
+        ProBenefit(icon: "sparkles", title: "Sherpa AI",
+                   detail: "Asistentul Alpora: îl întrebi oricând despre trasee și aplicație"),
         ProBenefit(icon: "location.circle.fill", title: "Locație live cu prietenii",
                    detail: "Prietenii aleși de tine îți văd poziția pe hartă, în timp real"),
         ProBenefit(icon: "snowflake", title: "Risc de avalanșă pe masiv",
