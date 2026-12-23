@@ -333,7 +333,9 @@ final class TrackingManager: NSObject, CLLocationManagerDelegate {
         manager.startUpdatingLocation()
         // If iOS closes the app, the next significant move relaunches it in the
         // background (needs "Always") and the recording continues.
-        manager.startMonitoringSignificantLocationChanges()
+        if UserDefaults.standard.bool(forKey: "ProbaFaraSemnificative") { NSLog("PROBA fara significant") } else {
+            manager.startMonitoringSignificantLocationChanges()
+        }
     }
 
     func pause() {

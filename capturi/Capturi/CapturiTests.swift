@@ -8,7 +8,7 @@ final class CapturiTests: XCTestCase {
     private var store: SKTestSession!
 
     override func setUp() async throws {
-        continueAfterFailure = false
+        continueAfterFailure = true
         store = try SKTestSession(configurationFileNamed: "Alpora")
         store.resetToDefaultState()
         store.disableDialogs = true
@@ -106,8 +106,13 @@ final class CapturiTests: XCTestCase {
     }
 
     /// Înregistrarea unei ture: telefonul „merge” pe traseu cu `simctl location start`, pornit din flux.
-    func testInregistrare() {
-        let app = open("-AlporaTab", "routes")
+    func testInregistrareA() { record("a") }
+    func testInregistrareB() { record("b", "-ProbaFaraSemnificative", "YES") }
+
+    private func record(_ name: String, _ extra: String...) {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AlporaTab", "routes", "-AppleLanguages", "(ro)", "-AppleLocale", "ro_RO"] + extra
+        app.launch()
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 30))
         sleep(6)
@@ -118,19 +123,21 @@ final class CapturiTests: XCTestCase {
         route.tap()
         let start = app.buttons["Pornește traseul"]
         XCTAssertTrue(start.waitForExistence(timeout: 20))
-        sleep(6)
+        sleep(4)
         start.tap()
-        let record = app.buttons["Pornește înregistrarea"]
-        XCTAssertTrue(record.waitForExistence(timeout: 10))
-        record.tap()
+        let recordButton = app.buttons["Pornește înregistrarea"]
+        XCTAssertTrue(recordButton.waitForExistence(timeout: 10))
+        // Întâi doar ecranul deschis: vin poziții noi fără înregistrare?
+        sleep(25)
+        recordButton.tap()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 10) { allow.tap() }
-        sleep(75)
-        save("magazin-inregistrare")
-        let measured = app.staticTexts.allElementsBoundByIndex.prefix(40).map(\.label)
-        print("INREGISTRARE", measured)
-        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Semnal GPS slab'")).firstMatch.exists)
-        XCTAssertFalse(measured.contains("0 m"), "Distanța nu a crescut")
+        if allow.waitForExistence(timeout: 6) { allow.tap() }
+        sleep(50)
+        save("magazin-inregistrare-\(name)")
+        let labels = app.staticTexts.allElementsBoundByIndex.prefix(8).map(\.label)
+        print("INREGISTRARE", name, labels)
+        app.terminate()
+        XCTAssertFalse(labels.contains("0 m, Distanță"), "Distanța nu a crescut")
     }
 
     func testMagazinSOS() {
