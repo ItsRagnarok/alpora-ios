@@ -15,12 +15,12 @@ permissions:
 
 jobs:
   capturi:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 45
     env:
       MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
       # Pe ramura „claude/capturi-magazin” se fac doar pozele pentru pagina din App Store.
-      ONLY: ${{ github.ref_name == 'claude/capturi-magazin' && '-only-testing:AlporaCapturi/CapturiTests/testMagazinTraseu -only-testing:AlporaCapturi/CapturiTests/testMagazinSOS -only-testing:AlporaCapturi/CapturiTests/testMagazinConditii' || '' }}
+      ONLY: "-only-testing:AlporaCapturi/CapturiTests/testPostari"
     steps:
       - uses: actions/checkout@v4
 
