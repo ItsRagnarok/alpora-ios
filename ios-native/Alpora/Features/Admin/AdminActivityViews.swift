@@ -192,6 +192,7 @@ struct AdminReportedPostView: View {
             card(item)
         }
         .navigationTitle(commentId == nil ? "Postarea raportată" : "Comentariul raportat")
+        .environment(\.postPhotoReloads, Int(list.loadedAt.timeIntervalSince1970))
         .task {
             let (postId, commentId) = (postId, commentId)
             await list.show { _, _ in try await AdminService.reportedPosts(postId: postId, commentId: commentId) }

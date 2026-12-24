@@ -143,42 +143,44 @@ final class PostComposer {
     private func send() async throws -> CommunityPost {
         if let unconfirmed { return try await save(unconfirmed) }
         let place = trimmed(mountain)
-        var paths: [String] = []
+        let new = PostsService.NewPost(
+            id: UUID(), userId: userId, body: trimmed(text),
+            images: photos.map { _ in "\(userId.uuidString.lowercased())/\(UUID().uuidString.lowercased()).jpg" },
+            mountain: place.isEmpty ? nil : place, activityDate: hasDay ? day : nil)
+        PostPhotoCleanup.shared.begin(postId: new.id, userId: userId, paths: new.images)
         do {
             for (index, photo) in photos.enumerated() {
                 phase = .uploading(index + 1)
-                let path = "\(userId.uuidString.lowercased())/\(UUID().uuidString.lowercased()).jpg"
-                // Before the request: the file may arrive even if the answer is lost.
-                paths.append(path)
-                try await PostsService.upload(photo.jpeg, path: path)
+                try await PostsService.upload(photo.jpeg, path: new.images[index])
                 try Task.checkCancellation()
             }
             phase = .saving
             try await PostsService.checkPostLimit()
         } catch {
-            PostsService.removePhotos(paths)
+            PostPhotoCleanup.shared.abandon(postId: new.id)
             throw error
         }
-        return try await save(PostsService.NewPost(
-            id: UUID(), userId: userId, body: trimmed(text), images: paths,
-            mountain: place.isEmpty ? nil : place, activityDate: hasDay ? day : nil))
+        return try await save(new)
     }
 
     private func save(_ new: PostsService.NewPost) async throws -> CommunityPost {
         do {
             let post = try await PostsService.create(new)
             unconfirmed = nil
+            PostPhotoCleanup.shared.published(postId: new.id)
             return post
-        } catch let error as PostgrestError where error.code != "23505" {
-            // The server refused the post (forbidden words, suspended account).
+        } catch let error as PostgrestError where error.code != nil && error.code != "23505" {
+            // The database refused the post (forbidden words, suspended account).
             unconfirmed = nil
-            PostsService.removePhotos(new.images)
+            PostPhotoCleanup.shared.abandon(postId: new.id)
             throw error
         } catch {
-            // No answer, or the post is already there from the first try (23505).
+            // No answer, an answer of the gateway (no code: the post may have been saved), or
+            // the post is already there from the first try (23505).
             unconfirmed = new
             if let found = try? await PostsService.row(id: new.id) {
                 unconfirmed = nil
+                PostPhotoCleanup.shared.published(postId: new.id)
                 return found
             }
             throw NotConfirmedError()
@@ -188,14 +190,7 @@ final class PostComposer {
     /// The form was closed without knowing if the post is public: keep the photos only if it is.
     func discard() {
         cancelUpload()
-        guard let new = unconfirmed, !new.images.isEmpty else { return }
-        Task {
-            do {
-                if try await PostsService.row(id: new.id) == nil { PostsService.removePhotos(new.images) }
-            } catch {
-                print("[Posts] could not check the post: \(error)")
-            }
-        }
+        if let new = unconfirmed { PostPhotoCleanup.shared.abandon(postId: new.id, delay: PostPhotoCleanup.safeDelay) }
     }
 }
 

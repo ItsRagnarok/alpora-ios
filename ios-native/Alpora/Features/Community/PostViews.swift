@@ -8,18 +8,19 @@ private enum PostDestination: Hashable {
     case route(Route)
 }
 
-/// The account a new post is written from.
-private struct PostWriter: Identifiable { let id: UUID }
+/// The account a new post is written from. The form belongs to the Comunitate tab, not to this
+/// segment: it stays open when a notification changes the segment.
+struct PostWriter: Identifiable { let id: UUID }
 
 /// "Postări" segment: what the members write, newest first (signed-in users only, as on the web: RLS).
 struct PostsListView: View {
     @Environment(AppState.self) private var appState
     let store: PostsStore
+    let onWrite: () -> Void
     @State private var opened: PostDestination?
-    @State private var writer: PostWriter?
 
     var body: some View {
-        // A real container, not Group: the opened screen and the form must survive a change of state below.
+        // A real container, not Group: the opened screen must survive a change of state below.
         VStack(spacing: 0) {
             if !appState.isSignedIn {
                 CommunityMessageView(
@@ -47,14 +48,12 @@ struct PostsListView: View {
                 }
             }
         }
+        .environment(\.postPhotoReloads, store.reloads)
         .navigationDestination(item: $opened) { target in
             switch target {
             case .post(let item): PostDetailView(item: item, store: store)
             case .route(let route): RouteDetailView(route: route)
             }
-        }
-        .sheet(item: $writer) { writer in
-            PostEditorView(userId: writer.id, onPublished: published)
         }
     }
 
@@ -66,7 +65,7 @@ struct PostsListView: View {
                 title: "Nicio postare încă",
                 message: "Fii primul care povestește o tură.",
                 actionTitle: "Scrie o postare",
-                action: write
+                action: onWrite
             )
         } else {
             VStack(alignment: .leading, spacing: 12) {
@@ -75,7 +74,7 @@ struct PostsListView: View {
                         .font(.subheadline)
                         .foregroundStyle(Brand.danger)
                 }
-                PostsFeed(items: items, onWrite: write, onOpen: { opened = .post($0) },
+                PostsFeed(items: items, onWrite: onWrite, onOpen: { opened = .post($0) },
                           onOpenRoute: { opened = .route($0) }, onDeleted: { store.remove(id: $0.id) })
                 if store.hasMore { moreRow }
             }
@@ -101,17 +100,6 @@ struct PostsListView: View {
 
     private func loadMore() {
         Task { await store.loadMore() }
-    }
-
-    private func write() {
-        if appState.requireSignIn(), let userId = appState.userId { writer = PostWriter(id: userId) }
-    }
-
-    private func published(_ post: CommunityPost) {
-        let me = appState.profile
-        let author = ExpeditionPerson(userId: post.userId, fullName: me?.fullName, avatarUrl: me?.avatarUrl,
-                                      city: me?.city, guideVerified: me?.guideVerified, verified: me?.verified)
-        store.insert(PostItem(post: post, author: author))
     }
 }
 
@@ -445,18 +433,42 @@ private struct PostPhotos: View {
     }
 }
 
+private struct PostPhotoReloadsKey: EnvironmentKey {
+    static let defaultValue = 0
+}
+
+extension EnvironmentValues {
+    /// Changes with every pull to refresh of the screen that shows the photos.
+    var postPhotoReloads: Int {
+        get { self[PostPhotoReloadsKey.self] }
+        set { self[PostPhotoReloadsKey.self] = newValue }
+    }
+}
+
 /// One photo from the private bucket, filling exactly the space it is given.
 struct PostPhoto: View {
     let path: String
 
+    @Environment(\.postPhotoReloads) private var reloads
     @State private var url: URL?
+    @State private var hasFailed = false
+    /// A new number makes a failed photo load again; the others stay as they are.
+    @State private var attempt = 0
 
     var body: some View {
         Color.clear
             .overlay { image }
             .clipped()
-            // Runs again when the photo comes back on screen, so an expired link is renewed.
-            .task(id: path) { url = await PostImageCache.shared.url(for: path) }
+            // Runs again when the photo comes back on screen, so an expired link is renewed, and
+            // after a refresh.
+            .task(id: "\(path)#\(reloads)") {
+                if hasFailed {
+                    hasFailed = false
+                    attempt += 1
+                }
+                // Without signal, the photo already shown stays.
+                if let signed = await PostImageCache.shared.url(for: path) { url = signed }
+            }
     }
 
     @ViewBuilder
@@ -468,11 +480,16 @@ struct PostPhoto: View {
                 Image(systemName: "mountain.2.fill").font(.system(size: 64)).foregroundStyle(.white.opacity(0.85))
             }
         } else {
-            CommunityRemoteImage(url: url)
+            remote
         }
         #else
-        CommunityRemoteImage(url: url)
+        remote
         #endif
+    }
+
+    private var remote: some View {
+        CommunityRemoteImage(url: url, onFailure: { hasFailed = true })
+            .id(attempt)
     }
 }
 
@@ -556,8 +573,8 @@ private struct PostPhotoViewer: View {
 struct PostDetailView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
+    let item: PostItem
     let store: PostsStore
-    @State private var item: PostItem
     @State private var comments: CommunityLoad<[PostComment]> = .idle
     @State private var route: Route?
     @State private var isGone = false
@@ -570,11 +587,6 @@ struct PostDetailView: View {
     @FocusState private var isWriting: Bool
 
     private static let maxComment = 500
-
-    init(item: PostItem, store: PostsStore) {
-        _item = State(initialValue: item)
-        self.store = store
-    }
 
     var body: some View {
         ScrollView {
@@ -606,7 +618,11 @@ struct PostDetailView: View {
         }
         .navigationTitle("Postare")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await Task { await load() }.value }
+        .environment(\.postPhotoReloads, store.reloads)
+        .refreshable {
+            store.retryPhotos()
+            await Task { await load() }.value
+        }
         .task { await load() }
         .task(id: item.post.routeId) {
             guard let id = item.post.routeId, route?.id != id else { return }
@@ -714,6 +730,7 @@ struct PostDetailView: View {
     private func load() async {
         if comments.value == nil { comments = .loading }
         let id = item.id
+        let started = Date()
         do {
             async let freshTask = PostsService.item(id: id)
             async let commentsTask = PostsService.comments(postId: id)
@@ -723,8 +740,8 @@ struct PostDetailView: View {
                 store.remove(id: id)
                 return
             }
-            item = fresh
-            store.replace(fresh)
+            // The same object as in the list, so both show the new values.
+            item.update(from: fresh, loadStarted: started)
             showComments(list)
         } catch {
             if PostsService.isCancelled(error) || comments.value != nil { return }

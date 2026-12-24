@@ -211,6 +211,7 @@ struct CommunityChips: View {
 struct CommunityRemoteImage: View {
     let url: URL?
     var placeholderSymbol = "photo"
+    var onFailure: () -> Void = {}
 
     var body: some View {
         ZStack {
@@ -222,6 +223,7 @@ struct CommunityRemoteImage: View {
                         image.resizable().scaledToFill()
                     case .failure:
                         Image(systemName: placeholderSymbol).foregroundStyle(.secondary)
+                            .onAppear(perform: onFailure)
                     default:
                         ProgressView()
                     }

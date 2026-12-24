@@ -120,18 +120,6 @@ enum PostsService {
             .upload(path, data: jpeg, options: FileOptions(contentType: "image/jpeg", upsert: false))
     }
 
-    /// Runs on its own: the task that asks for it may already be cancelled.
-    static func removePhotos(_ paths: [String]) {
-        guard !paths.isEmpty else { return }
-        Task {
-            do {
-                _ = try await supabase.storage.from(bucket).remove(paths: paths)
-            } catch {
-                print("[Posts] photo cleanup failed: \(error)")
-            }
-        }
-    }
-
     /// At most 20 posts per hour, as on the website.
     static func checkPostLimit() async throws {
         struct Params: Encodable { let _action: String; let _max_count: Int; let _window_seconds: Int }
@@ -165,8 +153,7 @@ enum PostsService {
             .eq("id", value: post.id)
             .eq("user_id", value: post.userId)
             .execute()
-        let folder = post.userId.uuidString.lowercased() + "/"
-        removePhotos(post.images.filter { $0.hasPrefix(folder) })
+        await PostPhotoCleanup.shared.postDeleted(id: post.id, author: post.userId, images: post.images)
     }
 
     // MARK: Likes
