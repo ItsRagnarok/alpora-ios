@@ -115,7 +115,7 @@ final class CapturiTests: XCTestCase {
     }
 
     /// Înregistrarea unei ture: telefonul „merge” pe traseu cu `simctl location start`, pornit din flux.
-    func testInregistrareA() { record("a") }
+    func testInregistrareA() { record("a", "-ProbaMers", "YES") }
     func testInregistrareB() { record("b", "-ProbaFaraSemnificative", "YES") }
 
     private func record(_ name: String, _ extra: String...) {
@@ -141,7 +141,7 @@ final class CapturiTests: XCTestCase {
         recordButton.tap()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 6) { allow.tap() }
-        sleep(110)
+        sleep(45)
         save("magazin-inregistrare-\(name)")
         let labels = app.staticTexts.allElementsBoundByIndex.prefix(8).map(\.label)
         print("INREGISTRARE", name, labels)
