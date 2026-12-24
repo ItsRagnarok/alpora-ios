@@ -65,6 +65,15 @@ final class CapturiTests: XCTestCase {
         }
     }
 
+    func testPostari() {
+        for (form, name) in [("postari", "ecran-postari"), ("postare-noua", "ecran-postare-noua")] {
+            let app = open("-AlporaTab", "community", "-AlporaForm", form)
+            sleep(12)
+            save(name)
+            app.terminate()
+        }
+    }
+
     func testAdmin() {
         let app = open("-AlporaTab", "profile", "-AlporaForm", "admin")
         sleep(12)

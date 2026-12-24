@@ -96,6 +96,13 @@ struct AdminFeedbackView: View {
                     Label("Expediția raportată", systemImage: "mountain.2")
                 }
             }
+            if let postId = report.postId {
+                NavigationLink {
+                    AdminReportedPostView(postId: postId, commentId: report.commentId)
+                } label: {
+                    Label(report.commentId == nil ? "Postarea raportată" : "Comentariul raportat", systemImage: "text.bubble")
+                }
+            }
             if let userId = report.reportedUserId {
                 NavigationLink {
                     AdminUserDetailView(userId: userId)

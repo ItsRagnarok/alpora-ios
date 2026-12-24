@@ -167,6 +167,108 @@ struct AdminExpeditionsView: View {
     }
 }
 
+// MARK: - Reported posts
+
+/// The post from a report, or the comment and its post, with delete.
+struct AdminReportedPostView: View {
+    let postId: UUID
+    let commentId: UUID?
+
+    @State private var list = AdminList<AdminPostItem>(pageSize: nil)
+    @State private var itemToDelete: AdminPostItem?
+    @State private var busyId: UUID?
+    @State private var errorText: String?
+
+    var body: some View {
+        AdminListView(
+            list: list,
+            cards: true,
+            emptyImage: "text.bubble",
+            emptyTitle: "Nu mai există",
+            emptyMessage: commentId == nil ? "Postarea a fost ștearsă." : "Comentariul a fost șters.",
+            note: commentId != nil && !list.items.contains(where: \.isComment)
+                ? "Comentariul raportat nu mai există. Mai jos e postarea la care a fost scris." : nil
+        ) { item in
+            card(item)
+        }
+        .navigationTitle(commentId == nil ? "Postarea raportată" : "Comentariul raportat")
+        .task {
+            let (postId, commentId) = (postId, commentId)
+            await list.show { _, _ in try await AdminService.reportedPosts(postId: postId, commentId: commentId) }
+        }
+        .confirmationDialog(
+            itemToDelete?.isComment == true ? "Ștergi comentariul?" : "Ștergi postarea?",
+            isPresented: Binding(get: { itemToDelete != nil }, set: { if !$0 { itemToDelete = nil } }),
+            titleVisibility: .visible,
+            presenting: itemToDelete
+        ) { item in
+            Button(item.isComment ? "Șterge comentariul" : "Șterge postarea", role: .destructive) { delete(item) }
+            Button("Anulează", role: .cancel) {}
+        } message: { item in
+            Text(item.isComment ? "Se șterge definitiv." : "Se șterge definitiv, cu tot cu comentariile ei.")
+        }
+        .adminError($errorText)
+    }
+
+    @ViewBuilder
+    private func card(_ item: AdminPostItem) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.authorName).font(.subheadline.weight(.semibold))
+                    if let date = item.createdAt {
+                        Text(AdminFormat.dateTime(date)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 8)
+                CommunityTag(text: item.isComment ? "Comentariu" : "Postare")
+            }
+            if !item.body.isEmpty {
+                Text(item.body).font(.subheadline).textSelection(.enabled)
+            }
+            ForEach(item.images, id: \.self) { path in
+                PostPhoto(path: path)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 220)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityLabel("Poză din postare")
+            }
+        }
+        .padding(.vertical, 4)
+
+        NavigationLink {
+            AdminUserDetailView(userId: item.userId)
+        } label: {
+            Label("Autorul", systemImage: "person.crop.circle")
+        }
+        Button(role: .destructive) {
+            itemToDelete = item
+        } label: {
+            HStack(spacing: 8) {
+                if busyId == item.id { ProgressView() }
+                Label(item.isComment ? "Șterge comentariul" : "Șterge postarea", systemImage: "trash")
+            }
+        }
+        .disabled(busyId != nil)
+    }
+
+    private func delete(_ item: AdminPostItem) {
+        guard busyId == nil else { return }
+        busyId = item.id
+        Task {
+            defer { busyId = nil }
+            do {
+                try await AdminService.deletePost(item)
+                list.remove(item.id)
+                // The comments go away with their post.
+                if !item.isComment { await list.reload() }
+            } catch {
+                errorText = AdminService.message(error, fallback: "Ștergerea nu a reușit. Încearcă din nou.")
+            }
+        }
+    }
+}
+
 // MARK: - Emergency shares
 
 /// "Locații de urgență": who shares the live location now, then the ended ones. Read only.

@@ -217,6 +217,50 @@ enum AdminService {
         try requireChange(deleted, "Expediția nu a putut fi ștearsă. Poate a fost ștearsă deja: trage lista în jos ca să o actualizezi.")
     }
 
+    // MARK: Posts
+
+    /// The reported comment, if any, then the post.
+    static func reportedPosts(postId: UUID, commentId: UUID?) async throws -> [AdminPostItem] {
+        let posts: [CommunityPost] = try await supabase
+            .from("community_posts")
+            .select(CommunityPost.columns)
+            .eq("id", value: postId)
+            .limit(1)
+            .execute()
+            .value
+        var comments: [PostComment.Row] = []
+        if let commentId {
+            comments = try await supabase
+                .from("post_comments")
+                .select(PostComment.Row.columns)
+                .eq("id", value: commentId)
+                .limit(1)
+                .execute()
+                .value
+        }
+        let names = await people(posts.map(\.userId) + comments.map(\.userId))
+        return comments.map {
+            AdminPostItem(id: $0.id, isComment: true, body: $0.body, images: [], userId: $0.userId,
+                          authorName: names[$0.userId]?.displayName ?? AdminFormat.unknownName, createdAt: $0.createdAt)
+        } + posts.map {
+            AdminPostItem(id: $0.id, isComment: false, body: $0.body, images: $0.images, userId: $0.userId,
+                          authorName: names[$0.userId]?.displayName ?? AdminFormat.unknownName,
+                          createdAt: AlporaJSON.parseDate($0.createdAt))
+        }
+    }
+
+    /// Without a penalty in the score of the author, unlike `admin_remove_post_for_spam`.
+    static func deletePost(_ item: AdminPostItem) async throws {
+        let deleted: [ChangedRow] = try await supabase
+            .from(item.isComment ? "post_comments" : "community_posts")
+            .delete()
+            .eq("id", value: item.id)
+            .select("id")
+            .execute()
+            .value
+        try requireChange(deleted, "Nu a putut fi ștearsă. Poate a fost ștearsă deja: trage lista în jos ca să o actualizezi.")
+    }
+
     // MARK: Emergency shares
 
     /// Newest first from the server; the active ones are moved to the top.

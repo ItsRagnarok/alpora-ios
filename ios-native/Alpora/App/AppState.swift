@@ -28,6 +28,8 @@ final class AppState {
     var alertMessage: String?
     /// Tab currently selected in RootView.
     var selectedTab: AppTab = AppState.launchTab()
+    /// Section selected in the Comunitate tab.
+    var communitySegment: CommunitySegment = .posts
 
     var userId: UUID? { session?.user.id }
     var isSignedIn: Bool { session != nil }
@@ -193,7 +195,10 @@ final class AppState {
             showEmergency = true
         case "profile":
             show(.profile)
-        case "dashboard", "community", "expeditions", "cazari", "ghizi":
+        case "expeditions":
+            communitySegment = .expeditions
+            show(.community)
+        case "dashboard", "community", "cazari", "ghizi":
             show(.community)
         case "trasee":
             show(.routes)
