@@ -98,6 +98,7 @@ struct CommunityHomeView: View {
     @Environment(AppState.self) private var appState
     @State private var store = CommunityStore()
     @State private var posts = PostsStore()
+    @State private var writer: PostWriter?
 
     private var segment: CommunitySegment { appState.communitySegment }
 
@@ -117,7 +118,7 @@ struct CommunityHomeView: View {
 
                     switch segment {
                     case .posts:
-                        PostsListView(store: posts)
+                        PostsListView(store: posts, onWrite: writePost)
                     case .expeditions:
                         ExpeditionListView(store: store)
                     case .guides:
@@ -151,6 +152,9 @@ struct CommunityHomeView: View {
             .onReceive(NotificationCenter.default.publisher(for: .alporaUserUnblocked)) { _ in
                 Task { await posts.load(userId: appState.userId, force: true) }
             }
+            .sheet(item: $writer) { writer in
+                PostEditorView(userId: writer.id, onPublished: published)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink {
@@ -175,6 +179,17 @@ struct CommunityHomeView: View {
             case .stays: return !(store.stays.value ?? []).isEmpty
             }
         }
+    }
+
+    private func writePost() {
+        if appState.requireSignIn(), let userId = appState.userId { writer = PostWriter(id: userId) }
+    }
+
+    private func published(_ post: CommunityPost) {
+        let me = appState.profile
+        let author = ExpeditionPerson(userId: post.userId, fullName: me?.fullName, avatarUrl: me?.avatarUrl,
+                                      city: me?.city, guideVerified: me?.guideVerified, verified: me?.verified)
+        posts.insert(PostItem(post: post, author: author))
     }
 
     private func reload(force: Bool) async {

@@ -31,14 +31,15 @@ struct CommunityPost: Decodable, Identifiable {
 /// object, so a like or a new comment shows in both.
 @Observable
 final class PostItem: Identifiable {
-    let post: CommunityPost
-    let author: ExpeditionPerson?
-    let routeName: String?
-    let publishedAt: Date?
+    private(set) var post: CommunityPost
+    private(set) var author: ExpeditionPerson?
+    private(set) var routeName: String?
+    private(set) var publishedAt: Date?
     private(set) var likeCount: Int
     private(set) var isLiked: Bool
     var commentCount: Int
     @ObservationIgnored private var isLiking = false
+    @ObservationIgnored private var likeChangedAt = Date.distantPast
 
     var id: UUID { post.id }
     var authorName: String { author?.displayName ?? "Membru Alpora" }
@@ -53,12 +54,29 @@ final class PostItem: Identifiable {
         commentCount = stats?.commentCount ?? 0
     }
 
+    /// Takes the newly loaded values into the object already on screen. A like given since
+    /// `loadStarted` stays: the loaded numbers may be from before it.
+    @MainActor
+    func update(from fresh: PostItem, loadStarted: Date) {
+        post = fresh.post
+        author = fresh.author
+        routeName = fresh.routeName
+        publishedAt = fresh.publishedAt
+        commentCount = fresh.commentCount
+        guard !isLiking, likeChangedAt < loadStarted else { return }
+        likeCount = fresh.likeCount
+        isLiked = fresh.isLiked
+    }
+
     /// The heart changes right away and goes back if the server refuses.
     @MainActor
     func toggleLike(userId: UUID) async throws {
         guard !isLiking else { return }
         isLiking = true
-        defer { isLiking = false }
+        defer {
+            isLiking = false
+            likeChangedAt = Date()
+        }
         let liked = !isLiked
         show(liked: liked)
         do {
@@ -154,6 +172,8 @@ final class PostsStore {
     private(set) var refreshError: String?
     /// Where the next page starts; also names the "load more" row in the list.
     private(set) var cursor: String?
+    /// Grows with every refresh, so that the photos that failed to load are tried again.
+    private(set) var reloads = 0
 
     @ObservationIgnored private var userId: UUID?
     @ObservationIgnored private var isLoadingMore = false
@@ -170,12 +190,20 @@ final class PostsStore {
         }
         guard userId != nil, force || posts.value == nil else { return }
         if posts.value == nil { posts = .loading }
+        if force { retryPhotos() }
         generation += 1
         let current = generation
+        let started = Date()
         do {
             let page = try await PostsService.page(from: nil)
             guard current == generation else { return }
-            posts = .loaded(page.items)
+            // The posts already on screen keep their object: the opened one is shared with the list.
+            let shown = posts.value ?? []
+            posts = .loaded(page.items.map { fresh in
+                guard let old = shown.first(where: { $0.id == fresh.id }) else { return fresh }
+                old.update(from: fresh, loadStarted: started)
+                return old
+            })
             cursor = page.cursor
             hasMore = page.isFull
             moreFailed = false
@@ -216,12 +244,7 @@ final class PostsStore {
         posts = .loaded([item] + shown)
     }
 
-    /// The opened post was loaded again.
-    func replace(_ item: PostItem) {
-        guard var shown = posts.value, let index = shown.firstIndex(where: { $0.id == item.id }) else { return }
-        shown[index] = item
-        posts = .loaded(shown)
-    }
+    func retryPhotos() { reloads += 1 }
 
     func remove(id: UUID) {
         if let shown = posts.value { posts = .loaded(shown.filter { $0.id != id }) }

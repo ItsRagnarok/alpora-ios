@@ -258,7 +258,12 @@ enum AdminService {
             .select("id")
             .execute()
             .value
-        try requireChange(deleted, "Nu a putut fi ștearsă. Poate a fost ștearsă deja: trage lista în jos ca să o actualizezi.")
+        try requireChange(deleted, item.isComment
+            ? "Comentariul nu a putut fi șters. Poate a fost șters deja: trage lista în jos ca să o actualizezi."
+            : "Postarea nu a putut fi ștearsă. Poate a fost ștearsă deja: trage lista în jos ca să o actualizezi.")
+        if !item.isComment {
+            await PostPhotoCleanup.shared.postDeleted(id: item.id, author: item.userId, images: item.images)
+        }
     }
 
     // MARK: Emergency shares

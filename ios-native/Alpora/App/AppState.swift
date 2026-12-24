@@ -62,11 +62,15 @@ final class AppState {
                     EmergencyLocationManager.shared.sessionEnded()
                 }
                 // Not awaited: on weak signal it would delay the next event (a sign-out).
-                if session != nil { Task { await self.refreshProfile() } }
+                if session != nil {
+                    Task { await self.refreshProfile() }
+                    PostPhotoCleanup.shared.run()
+                }
             }
         }
         ConnectivityMonitor.shared.onReconnect { [weak self] in
             Task { await self?.refreshProfileIfMissing() }
+            PostPhotoCleanup.shared.run()
         }
     }
 
@@ -75,7 +79,10 @@ final class AppState {
         // If the app was started before the first unlock, the session was not readable then.
         if !isLoadingSession, session == nil { setSession(supabase.auth.currentSession) }
         EmergencyLocationManager.shared.appBecameActive()
-        if isSignedIn { Task { await refreshProfile() } }
+        if isSignedIn {
+            Task { await refreshProfile() }
+            PostPhotoCleanup.shared.run()
+        }
     }
 
     private func setSession(_ new: Session?) {
