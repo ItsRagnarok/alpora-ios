@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import UIKit
 import Observation
 import AudioToolbox
 import UserNotifications
@@ -221,6 +222,8 @@ final class TrackingManager: NSObject, CLLocationManagerDelegate {
     @ObservationIgnored private var nextPointStartsSegment = true
     @ObservationIgnored private var checkpointedPoints = 0
     @ObservationIgnored private var lastCheckpoint = Date.distantPast
+    @ObservationIgnored private var lastFix = Date.distantPast
+    @ObservationIgnored private var watchdog: Timer?
 
     override init() {
         super.init()
@@ -322,7 +325,26 @@ final class TrackingManager: NSObject, CLLocationManagerDelegate {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
+    /// GPS updates can stop coming although nothing failed. With the app on screen, a restart
+    /// brings them back (and gives a fix to someone standing still). Never in the background:
+    /// with "When In Use" access iOS would not let the updates start again there.
+    private func startWatchdog() {
+        lastFix = Date()
+        watchdog?.invalidate()
+        watchdog = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.phase == .recording, self.isAuthorized,
+                      UIApplication.shared.applicationState == .active,
+                      Date().timeIntervalSince(self.lastFix) > 25 else { return }
+                self.lastFix = Date()
+                self.manager.stopUpdatingLocation()
+                self.manager.startUpdatingLocation()
+            }
+        }
+    }
+
     private func startBackgroundUpdates() {
+        startWatchdog()
         // Background updates only while recording (Info.plist has UIBackgroundModes=location).
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
@@ -428,6 +450,8 @@ final class TrackingManager: NSObject, CLLocationManagerDelegate {
     }
 
     private func stopUpdates() {
+        watchdog?.invalidate()
+        watchdog = nil
         manager.stopUpdatingLocation()
         // An SOS / live share relies on the same wake-ups: leave them on then.
         let isSharing = MainActor.assumeIsolated { EmergencyLocationManager.shared.isSharing }
@@ -543,6 +567,7 @@ final class TrackingManager: NSObject, CLLocationManagerDelegate {
 
     private func process(_ loc: CLLocation) {
         currentLocation = loc
+        if abs(loc.timestamp.timeIntervalSinceNow) < 30 { lastFix = Date() }
         guard phase == .recording || phase == .paused else { return }
         guard loc.horizontalAccuracy >= 0, loc.horizontalAccuracy <= 50,
               abs(loc.timestamp.timeIntervalSinceNow) < 30 else {
