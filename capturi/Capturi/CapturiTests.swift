@@ -65,6 +65,15 @@ final class CapturiTests: XCTestCase {
         }
     }
 
+    func testPostari() {
+        for (form, name) in [("postari", "ecran-postari"), ("postare-noua", "ecran-postare-noua")] {
+            let app = open("-AlporaTab", "community", "-AlporaForm", form)
+            sleep(12)
+            save(name)
+            app.terminate()
+        }
+    }
+
     func testAdmin() {
         let app = open("-AlporaTab", "profile", "-AlporaForm", "admin")
         sleep(12)
@@ -128,11 +137,11 @@ final class CapturiTests: XCTestCase {
         let recordButton = app.buttons["Pornește înregistrarea"]
         XCTAssertTrue(recordButton.waitForExistence(timeout: 10))
         // Întâi doar ecranul deschis: vin poziții noi fără înregistrare?
-        sleep(25)
+        sleep(3)
         recordButton.tap()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 6) { allow.tap() }
-        sleep(50)
+        sleep(110)
         save("magazin-inregistrare-\(name)")
         let labels = app.staticTexts.allElementsBoundByIndex.prefix(8).map(\.label)
         print("INREGISTRARE", name, labels)

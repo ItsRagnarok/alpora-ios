@@ -20,7 +20,7 @@ jobs:
     env:
       MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
       # Pe ramura „claude/capturi-magazin” se fac doar pozele pentru pagina din App Store.
-      ONLY: ${{ startsWith(github.ref_name, 'claude/capturi-magazin') && '-only-testing:AlporaCapturi/CapturiTests/testInregistrareA -only-testing:AlporaCapturi/CapturiTests/testInregistrareB' || '' }}
+      ONLY: ${{ startsWith(github.ref_name, 'claude/capturi-magazin') && '-only-testing:AlporaCapturi/CapturiTests/testInregistrareA' || '' }}
     steps:
       - uses: actions/checkout@v4
 

@@ -201,6 +201,9 @@ struct SherpaChatView: View {
     /// Deschide o pagină sugerată de Sherpa: tab-ul nativ echivalent sau pagina de pe site, în aplicație.
     private func open(_ link: SherpaNavLink) {
         if let tab = SherpaNavigation.tab(for: link.path) {
+            if tab == .community {
+                appState.communitySegment = link.path.hasPrefix("/expeditions") ? .expeditions : .posts
+            }
             appState.selectedTab = tab
             if showsCloseButton { dismiss() }
         } else {

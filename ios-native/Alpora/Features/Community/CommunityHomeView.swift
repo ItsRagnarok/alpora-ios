@@ -81,10 +81,11 @@ final class CommunityStore {
 }
 
 enum CommunitySegment: String, CaseIterable, Identifiable {
-    case expeditions, guides, stays
+    case posts, expeditions, guides, stays
     var id: String { rawValue }
     var title: String {
         switch self {
+        case .posts: return "Postări"
         case .expeditions: return "Expediții"
         case .guides: return "Ghizi"
         case .stays: return "Cazări"
@@ -92,18 +93,22 @@ enum CommunitySegment: String, CaseIterable, Identifiable {
     }
 }
 
-/// "Comunitate" tab: Expediții / Ghizi / Cazări.
+/// "Comunitate" tab: Postări / Expediții / Ghizi / Cazări.
 struct CommunityHomeView: View {
     @Environment(AppState.self) private var appState
     @State private var store = CommunityStore()
-    @State private var segment: CommunitySegment = .expeditions
+    @State private var posts = PostsStore()
+    @State private var writer: PostWriter?
+
+    private var segment: CommunitySegment { appState.communitySegment }
 
     var body: some View {
+        @Bindable var appState = appState
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
                     if segments.count > 1 {
-                        Picker("Secțiune", selection: $segment) {
+                        Picker("Secțiune", selection: $appState.communitySegment) {
                             ForEach(segments) { s in
                                 Text(s.title).tag(s)
                             }
@@ -112,6 +117,8 @@ struct CommunityHomeView: View {
                     }
 
                     switch segment {
+                    case .posts:
+                        PostsListView(store: posts, onWrite: writePost)
                     case .expeditions:
                         ExpeditionListView(store: store)
                     case .guides:
@@ -132,10 +139,21 @@ struct CommunityHomeView: View {
                 _ = await (guides, stays)
             }
             .onChange(of: segments) { _, now in
-                if !now.contains(segment) { segment = .expeditions }
+                if !now.contains(segment) { appState.communitySegment = .posts }
             }
             .onChange(of: appState.userId) { _, _ in
                 Task { await store.loadExpeditions(userId: appState.userId, force: true) }
+                Task { await posts.load(userId: appState.userId, force: true) }
+            }
+            // Blocked or unblocked anywhere in the app.
+            .onReceive(NotificationCenter.default.publisher(for: .alporaUserBlocked)) { note in
+                if let id = note.object as? UUID { posts.removeAuthor(id) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .alporaUserUnblocked)) { _ in
+                Task { await posts.load(userId: appState.userId, force: true) }
+            }
+            .sheet(item: $writer) { writer in
+                PostEditorView(userId: writer.id, onPublished: published)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -156,23 +174,36 @@ struct CommunityHomeView: View {
     private var segments: [CommunitySegment] {
         CommunitySegment.allCases.filter { s in
             switch s {
-            case .expeditions: return true
+            case .posts, .expeditions: return true
             case .guides: return !(store.guides.value ?? []).isEmpty
             case .stays: return !(store.stays.value ?? []).isEmpty
             }
         }
     }
 
+    private func writePost() {
+        if appState.requireSignIn(), let userId = appState.userId { writer = PostWriter(id: userId) }
+    }
+
+    private func published(_ post: CommunityPost) {
+        let me = appState.profile
+        let author = ExpeditionPerson(userId: post.userId, fullName: me?.fullName, avatarUrl: me?.avatarUrl,
+                                      city: me?.city, guideVerified: me?.guideVerified, verified: me?.verified)
+        posts.insert(PostItem(post: post, author: author))
+    }
+
     private func reload(force: Bool) async {
         if force {
             // Pull to refresh also looks for new offers in the hidden sections.
+            async let newPosts: Void = posts.load(userId: appState.userId, force: true)
             async let expeditions: Void = store.loadExpeditions(userId: appState.userId, force: true)
             async let guides: Void = store.loadGuides(force: true)
             async let stays: Void = store.loadStays(force: true)
-            _ = await (expeditions, guides, stays)
+            _ = await (newPosts, expeditions, guides, stays)
             return
         }
         switch segment {
+        case .posts: await posts.load(userId: appState.userId)
         case .expeditions: await store.loadExpeditions(userId: appState.userId)
         case .guides: await store.loadGuides()
         case .stays: await store.loadStays()

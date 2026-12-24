@@ -67,12 +67,17 @@ struct AdminFeedbackItem: Identifiable {
 
 /// A content report. The server function `report_content` saves it as feedback, as text:
 /// "Raportare: expediția „X” (link), organizator Y (link)\nMotiv: …" or
+/// "Raportare: postarea „text” (link), autor Y (link)\nMotiv: …" (also "comentariul", or
+/// "fără text" for a post with photos only), or
 /// "Raportare: profilul Y (link)\nMotiv: …".
 struct AdminReport {
     let subject: String
     let reason: String
     let reportedUserId: UUID?
     let expeditionId: UUID?
+    /// The reported post, or the one with the reported comment.
+    let postId: UUID?
+    let commentId: UUID?
 
     init?(_ feedback: AdminFeedback) {
         let prefix = "Raportare: "
@@ -80,7 +85,7 @@ struct AdminReport {
         let parts = String(feedback.message.dropFirst(prefix.count)).components(separatedBy: "\nMotiv: ")
         guard parts.count >= 2 else { return nil }
         let text = parts[0].replacingOccurrences(
-            of: " \\(https://alpora\\.ro/(community|expeditions)/[0-9A-Fa-f-]{36}\\)",
+            of: " \\(https://alpora\\.ro/(community|community/posts|expeditions)/[0-9A-Fa-f-]{36}(#comentariu-[0-9A-Fa-f-]{36})?\\)",
             with: "", options: .regularExpression)
         subject = text.prefix(1).uppercased() + String(text.dropFirst())
         reason = parts.dropFirst().joined(separator: "\nMotiv: ")
@@ -89,6 +94,16 @@ struct AdminReport {
         expeditionId = parts[0].hasPrefix("expediția „")
             ? Self.onlyId(in: feedback.message, after: "https://alpora.ro/expeditions/")
             : nil
+        // The server takes the links out of the quoted text, so the first one is always ours.
+        let isComment = parts[0].hasPrefix("comentariul ")
+        let link = isComment || parts[0].hasPrefix("postarea ")
+            ? parts[0].components(separatedBy: "https://alpora.ro/community/posts/").dropFirst().first
+            : nil
+        let post = link.flatMap { UUID(uuidString: String($0.prefix(36))) }
+        let comment = isComment ? link.flatMap { Self.onlyId(in: String($0.prefix(84)), after: "#comentariu-") } : nil
+        // Without the comment, the post alone would look like the reported content.
+        postId = isComment && comment == nil ? nil : post
+        commentId = comment
     }
 
     /// Names, titles and reasons are written by members and could hold a link to somebody
@@ -186,6 +201,19 @@ struct AdminExpeditionItem: Identifiable {
     static let columns = "id,user_id,title,mountain,start_date,status"
 
     var id: UUID { expedition.id }
+}
+
+// MARK: - Posts
+
+/// A reported post or comment.
+struct AdminPostItem: Identifiable {
+    let id: UUID
+    let isComment: Bool
+    let body: String
+    let images: [String]
+    let userId: UUID
+    let authorName: String
+    let createdAt: Date?
 }
 
 // MARK: - Emergency shares

@@ -17,6 +17,12 @@ struct ModerationBlockedUser: Decodable, Identifiable, Hashable {
     }
 }
 
+extension Notification.Name {
+    /// `object` is the user's id. Lists already on screen take out the posts of a blocked user.
+    static let alporaUserBlocked = Notification.Name("alporaUserBlocked")
+    static let alporaUserUnblocked = Notification.Name("alporaUserUnblocked")
+}
+
 /// Blocking and reporting users and their content.
 enum ModerationService {
     private struct UserParams: Encodable { let _user_id: UUID }
@@ -29,10 +35,12 @@ enum ModerationService {
 
     static func block(userId: UUID) async throws {
         try await supabase.rpc("block_user", params: UserParams(_user_id: userId)).execute()
+        await MainActor.run { NotificationCenter.default.post(name: .alporaUserBlocked, object: userId) }
     }
 
     static func unblock(userId: UUID) async throws {
         try await supabase.rpc("unblock_user", params: UserParams(_user_id: userId)).execute()
+        await MainActor.run { NotificationCenter.default.post(name: .alporaUserUnblocked, object: userId) }
     }
 
     static func blockedUsers() async throws -> [ModerationBlockedUser] {
@@ -42,7 +50,8 @@ enum ModerationService {
         return users
     }
 
-    /// `kind` is "profile" or "expedition"; `targetId` is the profile's user id or the expedition id.
+    /// `kind` is "profile", "expedition", "post" or "comment"; `targetId` is the profile's user
+    /// id, or the id of the expedition, post or comment.
     static func report(kind: String, targetId: UUID, targetUserId: UUID, reason: String) async throws {
         let params = ReportParams(_kind: kind, _target_id: targetId, _target_user_id: targetUserId, _reason: reason)
         try await supabase.rpc("report_content", params: params).execute()
@@ -100,13 +109,35 @@ struct ModerationMenu: View {
         "Alt motiv",
     ]
 
+    private var reasons: [String] {
+        kind == "post" || kind == "comment" ? Self.reasons.filter { $0 != "Profil fals" } : Self.reasons
+    }
+
+    private var reportTitle: String {
+        switch kind {
+        case "expedition": return "Raportează expediția"
+        case "post": return "Raportează postarea"
+        case "comment": return "Raportează comentariul"
+        default: return "Raportează"
+        }
+    }
+
+    private var reportQuestion: String {
+        switch kind {
+        case "expedition": return "De ce raportezi expediția?"
+        case "post": return "De ce raportezi postarea?"
+        case "comment": return "De ce raportezi comentariul?"
+        default: return "De ce raportezi profilul?"
+        }
+    }
+
     var body: some View {
         if userId != appState.userId {
             Menu {
                 Button {
                     if appState.requireSignIn() { showReport = true }
                 } label: {
-                    Label(kind == "expedition" ? "Raportează expediția" : "Raportează", systemImage: "flag")
+                    Label(reportTitle, systemImage: "flag")
                 }
                 Button(role: .destructive) {
                     if appState.requireSignIn() { showBlock = true }
@@ -120,9 +151,9 @@ struct ModerationMenu: View {
             }
             .disabled(isBusy)
             .accessibilityLabel("Raportează sau blochează: \(name)")
-            .confirmationDialog(kind == "expedition" ? "De ce raportezi expediția?" : "De ce raportezi profilul?",
+            .confirmationDialog(reportQuestion,
                                 isPresented: $showReport, titleVisibility: .visible) {
-                ForEach(Self.reasons, id: \.self) { reason in
+                ForEach(reasons, id: \.self) { reason in
                     Button(reason) { report(reason) }
                 }
                 Button("Anulează", role: .cancel) {}
@@ -133,7 +164,7 @@ struct ModerationMenu: View {
                 Button("Blochează", role: .destructive) { block() }
                 Button("Anulează", role: .cancel) {}
             } message: {
-                Text("Nu vei mai vedea profilul și expedițiile acestei persoane. O poți debloca oricând din setările profilului.")
+                Text("Nu vei mai vedea profilul, postările, comentariile și expedițiile acestei persoane. O poți debloca oricând din setările profilului.")
             }
             // On its own view: only one alert per view is reliable.
             .background {
