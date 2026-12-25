@@ -2,9 +2,12 @@
 from asc import APP, ApiError, call, draft_version, get, get_or_none, patch
 
 NOTES = open("magazin/note-verificator.txt", encoding="utf-8").read().strip()
-# The description already ends with the terms, privacy and EULA links; an earlier run added them twice.
-DUPLICATE = ("\n\nTermeni de utilizare (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
-             "\nPolitica de confidențialitate: https://alpora.ro/info/confidentialitate")
+# Sherpa is part of Alpora Pro, so it has no free section of its own.
+REPLACE = {
+    "\n\nALPORA PRO (abonament opțional)": "\n\nCOMUNITATE\n• Postări cu poze, aprecieri și comentarii\n• Expediții organizate de membri\n\nALPORA PRO (abonament opțional)",
+    "SHERPA AI\n• Întrebi despre trasee, echipament și pregătirea turei\n\n": "",
+    "• Sherpa AI fără limită zilnică": "• Sherpa AI, asistentul care îți răspunde la întrebări despre trasee și aplicație",
+}
 failed = []
 
 
@@ -51,22 +54,24 @@ def description():
     out = []
     for loc in get(f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations"):
         text = loc["attributes"]["description"] or ""
-        if text.endswith(DUPLICATE):
-            text = text.removesuffix(DUPLICATE)
+        new = text
+        for old, fresh in REPLACE.items():
+            if not (fresh and fresh in new):
+                new = new.replace(old, fresh)
+        if new != text:
+            text = new
             patch("appStoreVersionLocalizations", loc["id"], {"description": text})
-        out.append(f"{loc['attributes']['locale']} {len(text)} caractere, se termină cu: {text[-90:]!r}")
+        out.append(f"{loc['attributes']['locale']} {len(text)} caractere\n{text}\n")
     return "\n".join(out)
 
 
 def review():
-    attrs = {"notes": NOTES, "demoAccountRequired": True, "demoAccountName": "review@alpora.ro"}
+    attrs = {"notes": NOTES}
     d = get_or_none(f"/v1/appStoreVersions/{version['id']}/appStoreReviewDetail")
     if d:
         patch("appStoreReviewDetails", d["id"], attrs)
     else:
-        call("POST", "/v1/appStoreReviewDetails", {"data": {
-            "type": "appStoreReviewDetails", "attributes": attrs,
-            "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": version["id"]}}}}})
+        raise ApiError("lipsesc datele de contact")
 
 
 def countries():

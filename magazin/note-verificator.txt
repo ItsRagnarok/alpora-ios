@@ -4,7 +4,7 @@ DEMO ACCOUNT
 Profil tab > "Intră în cont sau creează unul" > sign in with the email and password given above. The account does not have Alpora Pro, so that the in-app purchase can be tested. Trails, map and mountain weather work without an account.
 
 ALPORA PRO (auto-renewable subscription, monthly and yearly)
-Profil > "Treci la Alpora Pro", or the locked avalanche card in the "Condiții" tab. Pro belongs to the user's Alpora account because its features are account based: emergency contacts and live emergency location, live location for friends, unlimited questions to Sherpa AI, Pro badge. That is why the app asks for sign-in before the purchase. Restore: "Restaurează achizițiile" on the same screen.
+Profil > "Treci la Alpora Pro", or the locked avalanche card in the "Condiții" tab. Pro belongs to the user's Alpora account because its features are account based: emergency contacts and live emergency location, live location for friends, the Sherpa AI assistant, Pro badge. That is why the app asks for sign-in before the purchase. Restore: "Restaurează achizițiile" on the same screen.
 
 BACKGROUND LOCATION
 Used only after the user starts one of these, and only until it is stopped:
@@ -17,13 +17,16 @@ SOS SCREEN
 Alpora is not an emergency service and does not alert 112 or the mountain rescue. The buttons start a normal phone call. The live emergency location only sends a link to the contacts chosen by the user; the app opens a prepared text message that the user sends. This is written on the screen.
 
 USER CONTENT
-Members can publish group hikes ("Expediții") and a short profile. Texts with offensive words are refused when saved. Report and block: the "…" menu on an expedition or next to a member (Profil > Prieteni > search for "Gica", a demo member). Reports are checked within 24 hours. Blocked members: Profil > Setări.
+Members can publish posts with photos and comments ("Postări"), group hikes ("Expediții") and a short profile. Texts with offensive words are refused when saved. Report and block: the "…" menu on a post, a comment, an expedition or next to a member (Profil > Prieteni > search for "Gica", a demo member). Blocked members no longer see each other's posts and comments. Reports are checked within 24 hours. Blocked members: Profil > Setări.
 
 ACCOUNT DELETION
 Profil > Setări > Șterge contul.
 
 SHERPA AI
-The assistant asks for consent before the first message and names the provider (Anthropic) and the data sent. The consent can be withdrawn in Setări.
+Part of Alpora Pro (Condiții tab > chat icon). It asks for consent before the first message and names the provider (Anthropic) and the data sent. The consent can be withdrawn in Setări.
+
+ADMINISTRATION
+The accounts of the Alpora team also see an "Administrare" card in Profil (reports, members, bookings). It is not a feature for users and the demo account does not have it.
 
 CONTENT RIGHTS
 Trails and map data: OpenStreetMap and Mapbox. Photos: Wikimedia Commons, free licences, author shown under each photo. Weather: Open-Meteo, DWD, ANM and MET Norway open data (CC BY 4.0), credited in the app.
